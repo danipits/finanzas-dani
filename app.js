@@ -36,8 +36,8 @@ function freshState() {
   return s;
 }
 function load() {
-  try { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw); if (S && S.accounts) return; } } catch (e) { storageOK = false; }
-  S = freshState();
+  try { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw); if (S && S.accounts) { ensureExtras(S); return; } } } catch (e) { storageOK = false; }
+  S = ensureExtras(freshState());
 }
 
 /* ---- formato ---- */
@@ -323,21 +323,23 @@ function viewHome() {
   const base = T.ing || 0;
   const rule = [['Fijos', T.fijo, .5, 'var(--c1)'], ['Ocio', T.ocio, .3, 'var(--c3)'], ['Inversión', T.inv, .2, 'var(--c4)']];
   mount(() => {
-    lineChart($('#ch-nw'), { labels: meses.map(([y, m]) => MS[m] + ' ' + String(y).slice(2)), series: [{ name: 'Patrimonio líquido', color: '#6FE3B0', vals: nwPts, area: true }], h: 150, dark: true });
+    lineChart($('#ch-nw'), { labels: meses.map(([y, m]) => MS[m] + ' ' + String(y).slice(2)), series: [{ name: 'Patrimonio líquido', color: css('--hero-line'), vals: nwPts, area: true }], h: 150, dark: true });
     barChart($('#ch-ig'), { labels: meses.map(([y, m]) => MS[m]), series: [{ name: 'Ingresos', color: css('--c2'), vals: meses.map(([y, m]) => totals(periodRange({ mode: 'M', y, m })).ing) }, { name: 'Gastos', color: css('--c5'), vals: meses.map(([y, m]) => totals(periodRange({ mode: 'M', y, m })).gas) }], h: 190 });
     donut($('#ch-cat'), groupBy(movsIn(R, m => m.type === 'gasto'), m => m.cat), { center: 'Gastos' });
   });
   return topbar(S.settings.name ? 'Hola, ' + S.settings.name : 'Hola', 'Tu resumen', `<button class="iconbtn" data-act="hide" aria-label="Ocultar importes">${S.settings.hide ? I.eyeoff : I.eye}</button>`) + `<main>
-  <section class="hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(tot, { d: 0 })}</div>
+  <section class="hero split-hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(tot, { d: 0 })}</div>
    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">${d >= 0 ? '▲' : '▼'} ${eur(d, { sign: 1, d: 0 })} este mes</span><span class="sub">líquido ${eur(liq, { d: 0 })}</span></div>
    <div class="split"><div><b class="num">${eur(cash, { d: 0 })}</b><span>En cuentas</span></div><div><b class="num">${eur(invs, { d: 0 })}</b><span>Inversiones</span></div><div><b class="num">${eur(bi, { d: 0 })}</b><span>Bienes</span></div></div>
    <div id="ch-nw" class="chart" style="margin-top:6px;--c:#fff"></div></section>
   ${pnav(P, 'home')}
-  <div class="kpis"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing, { d: 0 })}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas, { d: 0 })}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv, { d: 0 })}</div></div></div>
-  <div class="card row between"><div><div class="muted sm">Balance del periodo</div><div style="font-size:22px;font-weight:800" class="num ${T.bal >= 0 ? 'pos' : 'neg'}">${eur(T.bal, { sign: 1 })}</div></div><div class="sm muted" style="text-align:right">Ingresos − gastos<br>− inversión</div></div>
+  <div class="kpis s8"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing, { d: 0 })}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas, { d: 0 })}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv, { d: 0 })}</div></div></div>
+  <div class="card row between s4"><div><div class="muted sm">Balance del periodo</div><div style="font-size:22px;font-weight:800" class="num ${T.bal >= 0 ? 'pos' : 'neg'}">${eur(T.bal, { sign: 1 })}</div></div><div class="sm muted" style="text-align:right">Ingresos − gastos<br>− inversión</div></div>
+  ${budgetCard(R)}
   <div class="card"><h2>Regla 50 / 30 / 20</h2><div class="list" style="gap:14px">${rule.map(([n, v, t, c]) => { const real = base > 0 ? v / base : 0; return `<div><div class="row between sm"><b>${n}</b><span class="num"><b>${pct(real)}</b> <span class="muted">de ${Math.round(t * 100)} % · ${eur(v, { d: 0 })}</span></span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, real * 100)}%;background:${c}"></i><u style="left:${t * 100}%"></u></div></div>`; }).join('')}</div><div class="hint" style="margin-top:10px">La marca vertical es el objetivo teórico sobre tus ingresos del periodo.</div></div>
-  <div class="card"><h2>Ingresos y gastos por mes</h2><div id="ch-ig" class="chart"></div></div>
-  <div class="card"><h2>Gastos por categoría · ${esc(R.label)}</h2><div id="ch-cat" class="chart"></div></div>
+  <div class="card s7"><h2>Ingresos y gastos por mes</h2><div id="ch-ig" class="chart"></div></div>
+  <div class="card s5"><h2>Gastos por categoría · ${esc(R.label)}</h2><div id="ch-cat" class="chart"></div></div>
+  ${upcomingCard()}${goalsCard()}${forecastCard(P)}
   <div class="card row between"><div><div class="muted sm">Colchón de seguridad</div><div style="font-size:22px;font-weight:800" class="num">${cush.toFixed(1).replace('.', ',')} meses</div></div><div class="sm muted" style="text-align:right">Efectivo en cuentas ÷<br>gasto medio (3 meses)</div></div>
   </main>`;
 }
@@ -366,8 +368,8 @@ function viewMov() {
   <div class="seg">${[['gasto', 'Gastos'], ['ingreso', 'Ingresos'], ['inversion', 'Inversión'], ['todo', 'Todo']].map(([k, l]) => `<button class="${tp === k ? 'on' : ''}" data-act="movType" data-v="${k}">${l}</button>`).join('')}</div>
   ${tp === 'todo' ? (() => { const T = totals(R); return `<div class="kpis"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing, { d: 0 })}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas, { d: 0 })}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv, { d: 0 })}</div></div></div>`; })() :
       `<div class="card"><div class="muted sm">Total ${{ gasto: 'gastado', ingreso: 'ingresado', inversion: 'invertido' }[tp]}</div><div style="font-size:30px;font-weight:800;color:${color}" class="num">${sgn}${eur(tot)}</div>${R.months > 1 ? '<div id="mv-bar" class="chart" style="margin-top:8px"></div>' : ''}<div id="mv-don" class="chart" style="margin-top:12px"></div></div>`}
-  <input class="inp" id="q" type="search" placeholder="Buscar movimiento, nota o cuenta" value="${esc(P.q)}" data-in="movq" aria-label="Buscar">
-  ${dayHtml || '<div class="card empty">No hay movimientos en este periodo.<br>Pulsa + para añadir el primero.</div>'}</main>`;
+  <div class="mv-list"><input class="inp" id="q" type="search" placeholder="Buscar movimiento, nota o cuenta" value="${esc(P.q)}" data-in="movq" aria-label="Buscar">
+  ${dayHtml || '<div class="card empty">No hay movimientos en este periodo.<br>Pulsa + para añadir el primero.</div>'}</div></main>`;
 }
 
 /* ---------- INVERSIONES ---------- */
@@ -393,7 +395,7 @@ function viewInv() {
    <div class="split"><div><b class="num">${eur(Iv, { d: 0 })}</b><span>Aportado</span></div><div><b class="num">${eur(PG, { sign: 1, d: 0 })}</b><span>Ganancia ${RANGES[k][0] === 'Total' ? 'total' : 'últimos ' + RANGES[k][0]}</span></div><div><b class="num">${pct(PB > 0 ? PG / PB : 0, { sign: 1 })}</b><span>Rentabilidad</span></div></div><div style="height:8px"></div></section>
   <div class="card row between"><div><b>Valores de ${MONTHS[rm]}</b><div class="hint">${pend ? 'Faltan ' + pend + ' por actualizar' : 'Todos al día'}</div></div><button class="btn sm" data-act="monthVals">Actualizar valores</button></div>
   <div class="chips">${Object.entries(RANGES).map(([kk, [l]]) => `<button class="chip ${k === kk ? 'on' : ''}" data-act="invRange" data-v="${kk}">${l}</button>`).join('')}</div>
-  <div class="card"><h2>Valor frente a aportado</h2><div id="ch-inv" class="chart"></div></div>
+  <div class="card s12"><h2>Valor frente a aportado</h2><div id="ch-inv" class="chart"></div></div>
   ${S.investments.length ? '' : '<div class="card empty">Aún no tienes inversiones.<br>Pulsa + arriba para añadir la primera.</div>'}
   ${plats.map(pl => { const rs = rows.filter(r => r.inv.platform === pl); const pv = sum(rs, r => r.v), pi = sum(rs, r => r.inv$);
     return `<div class="card"><div class="row between" style="margin-bottom:4px"><div><b>${esc(pl)}</b><div class="xs muted">${rs.length} producto${rs.length > 1 ? 's' : ''}</div></div><div style="text-align:right"><b class="num">${eur(pv, { d: 0 })}</b><div>${gainBadge(pv - pi, pi)}</div></div></div><div class="list">${rs.map(r => `<button class="item" data-act="invDetail" data-id="${r.inv.id}">${icon(r.inv.name)}<span class="grow"><div class="t">${esc(r.inv.name)}</div><div class="s">${esc(r.inv.kind)} · ${RANGES[k][0]}: <span class="${r.g.gain >= 0 ? 'pos' : 'neg'}">${eur(r.g.gain, { sign: 1, d: 0 })}</span></div></span>${spark(r.inv)}<span class="a"><div class="num">${eur(r.v, { d: 0 })}</div>${gainBadge(r.tg, r.inv$)}</span></button>`).join('')}</div></div>`; }).join('')}
@@ -466,12 +468,12 @@ function viewRep() {
   const sel = (id, opts, cur, w) => `<div class="field"><label for="${id}">${w}</label><select class="inp" id="${id}" data-in="${id}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
   return topbar('Informes', 'Pide los datos que quieras') + `<main>
   <div class="chips">${PRESETS.map(([l], i) => `<button class="chip" data-act="preset" data-v="${i}">${l}</button>`).join('')}</div>
-  <div class="card" style="display:flex;flex-direction:column;gap:12px"><div class="grid2">${sel('rp-kind', KINDS, R.kind, 'Datos')}${ownBy ? sel('rp-by', BYS, R.by === 'group' && R.kind !== 'gasto' ? 'cat' : R.by, 'Agrupar por') : '<div></div>'}</div>
+  <div class="card s4" style="display:flex;flex-direction:column;gap:12px"><div class="grid2">${sel('rp-kind', KINDS, R.kind, 'Datos')}${ownBy ? sel('rp-by', BYS, R.by === 'group' && R.kind !== 'gasto' ? 'cat' : R.by, 'Agrupar por') : '<div></div>'}</div>
    <div class="grid2">${sel('rp-mode', { M: 'Mes', T: 'Trimestre', S: 'Semestre', A: 'Año', ALL: 'Todo', CUSTOM: 'Fechas' }, R.mode, 'Periodo')}${sel('rp-chart', { bar: 'Barras', line: 'Líneas', donut: 'Anillo' }, chartType, 'Gráfico')}</div>
    ${['M', 'T', 'S', 'A'].includes(R.mode) ? pnav(R, 'rep').replace(/<div class="seg"[\s\S]*$/, '') : ''}
    ${R.mode === 'CUSTOM' ? `<div class="grid2"><div class="field"><label for="rp-from">Desde</label><input class="inp" id="rp-from" type="date" value="${R.from}" data-in="rp-from"></div><div class="field"><label for="rp-to">Hasta</label><input class="inp" id="rp-to" type="date" value="${R.to}" data-in="rp-to"></div></div>` : ''}</div>
-  <div class="card"><h2>${esc(KINDS[R.kind])} · ${esc(rep.rg.label)}</h2>${tot !== null ? `<div style="font-size:26px;font-weight:800" class="num">${eur(tot)}</div>` : ''}<div id="rp-ch" class="chart" style="margin-top:10px"></div></div>
-  <div class="card"><div class="scroll-x"><table class="t"><thead><tr>${rep.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rep.rows.map(r => `<tr>${r.map((v, j) => `<td class="num">${fmtCell(v, j, R.kind)}</td>`).join('')}</tr>`).join('')}</tbody>${tot !== null ? `<tfoot><tr><td>Total</td><td class="num">${eur(tot, { d: 0 })}</td><td></td><td class="num">${sum(rep.rows, r => r[3])}</td></tr></tfoot>` : ''}</table></div>
+  <div class="card s8"><h2>${esc(KINDS[R.kind])} · ${esc(rep.rg.label)}</h2>${tot !== null ? `<div style="font-size:26px;font-weight:800" class="num">${eur(tot)}</div>` : ''}<div id="rp-ch" class="chart" style="margin-top:10px"></div></div>
+  <div class="card s12"><div class="scroll-x"><table class="t"><thead><tr>${rep.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rep.rows.map(r => `<tr>${r.map((v, j) => `<td class="num">${fmtCell(v, j, R.kind)}</td>`).join('')}</tr>`).join('')}</tbody>${tot !== null ? `<tfoot><tr><td>Total</td><td class="num">${eur(tot, { d: 0 })}</td><td></td><td class="num">${sum(rep.rows, r => r[3])}</td></tr></tfoot>` : ''}</table></div>
    <div class="row" style="gap:10px;margin-top:14px"><button class="btn grow" data-act="repCopy">Copiar CSV</button></div></div></main>`;
 }
 function reportCSV() {
@@ -488,9 +490,11 @@ function viewCuentas() {
   <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bancos y cuentas</h2><button class="btn sm" data-act="newAcc">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.accounts.map(a => `<button class="item" data-act="editAcc" data-id="${a.id}">${icon(a.name)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind || 'Cuenta')}</div></span><span class="a num ${accBal(a) < 0 ? 'neg' : ''}">${eur(accBal(a))}</span></button>`).join('') || '<div class="empty">Añade tu primer banco.</div>'}</div></div>
   <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Fondos e inversiones</h2><button class="btn sm" data-act="newInv">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.investments.map(i => `<button class="item" data-act="invDetail" data-id="${i.id}">${icon(i.name)}<span class="grow"><div class="t">${esc(i.name)}</div><div class="s">${esc(i.platform)}</div></span><span class="a num">${eur(invValue(i), { d: 0 })}</span></button>`).join('')}</div></div>
   <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bienes</h2><button class="btn sm" data-act="newAsset">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.assets.map(a => `<button class="item" data-act="editAsset" data-id="${a.id}">${icon(a.name)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind)}</div></span><span class="a num">${eur(a.value, { d: 0 })}</span></button>`).join('')}</div></div>
+  ${planCard()}
   <div class="card"><h2>Categorías</h2><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ghost sm" data-act="manageCats">Gestionar categorías</button></div></div>
   <div class="card" style="display:flex;flex-direction:column;gap:12px"><h2 style="margin:0">Ajustes</h2>
    <div><div class="sm muted" style="margin-bottom:6px">Apariencia</div><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, l]) => `<button class="${S.settings.theme === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`).join('')}</div></div>
+   ${lookPicker()}
    <div class="field"><label for="nm">Tu nombre</label><input class="inp" id="nm" data-in="name" value="${esc(S.settings.name)}"></div>
    <div class="row between"><span>Ocultar importes</span><button class="chip ${S.settings.hide ? 'on' : ''}" data-act="hide">${S.settings.hide ? 'Activado' : 'Desactivado'}</button></div></div>
   <div class="card"><div class="row between"><div><b>Bloqueo de la app</b><div class="hint">Face ID o huella, con PIN de respaldo</div></div><button class="chip ${S.settings.lock ? 'on' : ''}" data-act="lockToggle">${S.settings.lock ? 'Activado' : 'Desactivado'}</button></div></div>
@@ -507,6 +511,7 @@ function render(keepScroll) {
   const t = TABS.find(x => x[0] === UI.tab);
   const act = document.activeElement && document.activeElement.id;
   const pos = act && document.activeElement.selectionStart;
+  document.body.dataset.tab = UI.tab;
   $('#view').innerHTML = t[3]();
   $('#nav').innerHTML = TABS.map(([k, l, ic]) => `<button class="${k === UI.tab ? 'on' : ''}" data-act="tab" data-v="${k}" aria-label="${l}">${ic}${l}</button>`).join('');
   mounts.forEach(f => f());
@@ -717,6 +722,7 @@ function addForm() {
     <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'b'].map(key).join('')}</div>${mid}
     <div class="grid2"><div class="field"><label for="fd">Fecha</label><input class="inp" id="fd" type="date" value="${F.date}" data-f="date"></div><div class="field"><label for="fn">Nota</label><input class="inp" id="fn" value="${esc(F.note)}" data-f="note" placeholder="Opcional"></div></div>
     ${t === 'gasto' || t === 'ingreso' ? `<div class="row between card" style="padding:12px 14px"><div><b>No computable</b><div class="hint">Cuenta en el saldo, pero no en estadísticas ni informes</div></div><button class="chip ${F.nc ? 'on' : ''}" data-act="toggleNC" aria-pressed="${!!F.nc}">${F.nc ? 'Sí' : 'No'}</button></div>` : ''}
+    ${!F.id && t !== 'traspaso' ? `<div><div class="sm muted" style="margin-bottom:6px;font-weight:700">Se repite</div><div class="chips">${[['', 'No'], ...Object.entries(EVERY)].map(([k, l]) => `<button class="chip ${(F.rep || '') === k ? 'on' : ''}" data-act="fset" data-k="rep" data-v="${k}">${l}</button>`).join('')}</div></div>` : ''}
     <button class="btn block" data-act="saveMov">Guardar</button>`;
 }
 function saveMov() {
@@ -730,6 +736,7 @@ function saveMov() {
   if (F.nc && (t === 'gasto' || t === 'ingreso')) m.nc = true;
   if (t === 'gasto') m.group = F.group; if (t === 'inversion') { m.inv = F.inv; if (num2(F.sh) > 0) m.shares = num2(F.sh); } if (t === 'traspaso') m.acc2 = F.acc2;
   const i = S.movements.findIndex(x => x.id === m.id); if (i >= 0) S.movements[i] = m; else S.movements.push(m);
+  if (!F.id && F.rep && t !== 'traspaso') S.recurring.push(recFromMov(m, F.rep));
   save(); jumpTo(m.date); UI.mov.type = t === 'traspaso' ? 'todo' : t; closeSheet(); toast('Guardado');
   if (t === 'inversion' && m.cat !== 'Reembolso') setTimeout(() => updValForm(m.inv, m.date, m.amount), 250);
 }
@@ -811,7 +818,7 @@ function applyImport(txt) {
     d.settings = Object.assign({ theme: 'auto', hide: false, name: '' }, d.settings || {}, { lock: keep.lock || null });
     ['investments', 'snapshots', 'assets'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
     if (!d.cats) d.cats = buildCats(d.movements);
-    delete d.fresh; delete d.base; d.rev = 0;
+    ensureExtras(d); delete d.fresh; delete d.base; d.rev = 0;
     S = d; save(); if (!S.rev) { S.rev = Date.now(); storeLocal(); syncSoon(); }
     applyTheme(); initUI(); closeSheet(); toast('Datos importados');
   } catch (e) { toast('La copia no es válida'); }
@@ -819,7 +826,7 @@ function applyImport(txt) {
 
 /* ---------- acciones ---------- */
 function setThemeAttr() { const t = S.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); }
-function applyTheme() { setThemeAttr(); const m = document.querySelector('meta[name="theme-color"]:not([media])'); if (m) m.content = css('--bg'); }
+function applyTheme() { setThemeAttr(); applyLook(); document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = css('--bg'); }); }
 const ACT = {
   tab: d => { UI.tab = d.v; window.scrollTo(0, 0); render(); },
   pshift: d => { shiftP(UI[d.w], Number(d.d)); render(true); },
@@ -872,7 +879,9 @@ const ACT = {
   importData: () => importData(), doImport: () => applyImport(FORM.txt || '')
 };
 
+Object.assign(ACT, ACT_EXTRA);
 function boot() {
+  bootExtras();
   load(); applyTheme(); initUI(); render(); if (S.settings.lock) showLock();
   document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const f = ACT[el.dataset.act]; if (f) f(el.dataset, el, e); });
   document.addEventListener('input', e => {
@@ -895,7 +904,7 @@ function boot() {
 }
 
 /* ===== Sincronización con la nube (Supabase): un documento por usuario, protegido por RLS ===== */
-const SKEYS = ['accounts', 'investments', 'snapshots', 'movements', 'assets', 'cats'];
+const SKEYS = ['accounts', 'investments', 'snapshots', 'movements', 'assets', 'cats', 'look', 'budgets', 'recurring', 'goals'];
 const SY = { state: 'local', sig: '', busy: false, dirty: false, timer: null, retry: null, ready: false, lastPull: 0 };
 const syncSig = () => { try { return JSON.stringify([SKEYS.map(k => S[k]), S.settings ? S.settings.name : '']); } catch (e) { return ''; } };
 function syncLabel() { return { local: 'Solo en este dispositivo', conectando: 'Sincronizando…', ok: 'Sincronizado', error: 'Sin conexión con la nube: trabajas en local y se reintentará' }[SY.state] || ''; }
@@ -907,6 +916,7 @@ function applyRemote(r) {
   SKEYS.forEach(k => { if (d[k] !== undefined) S[k] = d[k]; });
   if (!S.cats) S.cats = buildCats(S.movements || []);
   if (typeof d.name === 'string') S.settings.name = d.name;
+  ensureExtras(S); applyTheme();
   S.rev = r.rev; S.base = r.rev; delete S.fresh; SY.sig = syncSig(); storeLocal();
   if (!$('#sheetwrap')) render(true);
 }
@@ -949,12 +959,13 @@ async function syncInit() {
   } catch (e) {
     setSync('error'); clearTimeout(SY.retry); SY.retry = setTimeout(syncInit, 20000);
   }
+  if (SY.ready) runRecurring();
   maybeWelcome();
 }
 /* al volver a la app, trae los cambios hechos en otro dispositivo */
 async function syncCheck() {
   if (!USER || !SY.ready || SY.busy || Date.now() - SY.lastPull < 15000) return;
-  try { const r = await syncPull(); if (r && r.rev > (S.rev || 0)) applyRemote(r); setSync('ok'); } catch (e) { setSync('error'); }
+  try { const r = await syncPull(); if (r && r.rev > (S.rev || 0)) applyRemote(r); setSync('ok'); runRecurring(); } catch (e) { setSync('error'); }
 }
 function maybeWelcome() { if (S.fresh && !S.settings.name && !$('#lock') && !$('#auth') && !$('#sheetwrap')) welcome(); }
 

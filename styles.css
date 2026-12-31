@@ -2,11 +2,11 @@
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:600;font-display:swap;src:url(assets/fonts/plus-jakarta-sans-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:700;font-display:swap;src:url(assets/fonts/plus-jakarta-sans-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:800;font-display:swap;src:url(assets/fonts/plus-jakarta-sans-latin-800-normal.woff2) format('woff2')}
-/* Layout: columna de móvil (máx. 520px) con cabecera, contenido desplazable y barra de pestañas inferior estilo banca. */
+/* Layout: en móvil, columna (máx. 520px) con barra de pestañas inferior; desde 1000px, menú lateral y tarjetas en columnas (al final del archivo). */
 :root{
   --bg:#F3F6F4; --surface:#FFFFFF; --surface2:#EAF0EC; --fg:#0A1511; --muted:#5A6B63; --line:#DCE5E0;
   --brand:#0E4A36; --brand-fg:#FFFFFF; --brand2:#1B6F52; --accent:#0E4A36; --accent-soft:#DFEDE6;
-  --pos:#12815A; --neg:#C2412F; --warn:#A8700E; --hero:#0E4A36; --hero2:#0A3829; --hero-fg:#FFFFFF; --hero-mut:#A9CDBE;
+  --pos:#12815A; --neg:#C2412F; --warn:#A8700E; --hero:#0E4A36; --hero2:#0A3829; --hero-fg:#FFFFFF; --hero-mut:#A9CDBE; --hero-line:#6FE3B0;
   --c1:#0E4A36; --c2:#2FA37A; --c3:#D9A21B; --c4:#3C7FC1; --c5:#C4574A; --c6:#8662C4; --c7:#6E8279; --c8:#CC6FA3;
   --shadow:0 1px 2px rgba(10,21,17,.06),0 6px 20px rgba(10,21,17,.05);
   --font:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
@@ -157,3 +157,54 @@ table.t tr[data-act]:active{background:var(--surface2)}
 .au-msg{width:100%;background:rgba(255,255,255,.14);padding:10px 12px;border-radius:12px;font-size:13.5px;text-align:center}
 .au-msg.err{background:rgba(240,128,110,.30)}
 .au-note{font-size:12px;color:var(--hero-mut)}
+
+/* Colores, metas e importación */
+.looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px}
+.look{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:14px;border:2px solid var(--line);font-size:12px;font-weight:600;cursor:pointer}
+.look i{width:28px;height:28px;border-radius:50%;display:block}
+.look i.any{background:conic-gradient(#d33,#db3,#3a6,#39c,#74c,#d33)}
+.look.on{border-color:var(--accent);color:var(--accent)}
+.look input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.look:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.goal{display:block;width:100%;text-align:left}
+.mv-list{display:flex;flex-direction:column;gap:14px;min-width:0}
+.imp{flex-wrap:wrap}.imp input{width:20px;height:20px;flex:none;accent-color:var(--brand)}
+.imp .impc{order:9;flex:1 0 100%;padding:8px 10px;font-size:13px}
+
+/* Ordenador y tableta horizontal */
+@media (min-width:1000px){
+  #app{max-width:none;margin:0 0 0 232px;padding-bottom:32px}
+  .top{max-width:1240px;margin:0 auto;padding:22px 32px 14px}
+  .top h1{font-size:26px}
+  main{max-width:1240px;margin:0 auto;padding:4px 32px 32px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}
+  main>*{grid-column:span 12}
+  main>.card,main>.pnav,main>.pnav+.seg,main>.s6{grid-column:span 6}
+  main>.s4{grid-column:span 4}main>.s5{grid-column:span 5}main>.s7{grid-column:span 7}main>.s8{grid-column:span 8}main>.s12{grid-column:span 12}
+  main>.seg,main>.chips{align-self:center}
+  .kpi{padding:16px;display:flex;flex-direction:column;justify-content:center}.kpi .v{font-size:21px}
+  .split-hero{display:grid;grid-template-columns:minmax(300px,1fr) 1.7fr;column-gap:32px;align-content:center;padding:26px 28px}
+  .split-hero>*{grid-column:1}.split-hero>.chart{grid-column:2;grid-row:1/span 4;align-self:center}
+  .hero .big{font-size:42px}
+  body[data-tab=mov] main{align-items:start}
+  body[data-tab=mov] main>.card,body[data-tab=mov] main>.kpis{grid-column:span 5}
+  body[data-tab=mov] main>.kpis{grid-template-columns:1fr}
+  .mv-list{grid-column:span 7}
+  body[data-tab=inv] main>.chips{grid-column:span 6}
+  body[data-tab=wal] main{display:block;columns:2;column-gap:18px}
+  body[data-tab=wal] main>*{break-inside:avoid;margin-bottom:18px}
+  body[data-tab=wal] main>.hero{column-span:all}
+  .nav{left:0;top:0;bottom:0;transform:none;width:232px;max-width:none;display:flex;flex-direction:column;gap:4px;padding:26px 14px;border-top:0;border-right:1px solid var(--line);background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .nav::before{content:"Finanzas";font-size:22px;font-weight:800;letter-spacing:-.02em;padding:0 12px 18px}
+  .nav button{flex-direction:row;gap:12px;padding:12px;border-radius:12px;font-size:14.5px}
+  .nav button.on{background:var(--accent-soft)}
+  .fab{left:14px;right:auto;bottom:24px;width:204px;height:50px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;box-shadow:none}
+  .fab::after{content:"Añadir"}
+  .sheet,.sheet.full{top:50%;bottom:auto;transform:translate(-50%,-50%);max-width:600px;max-height:90vh;border-radius:22px;padding:22px}
+  .sheet.anim{animation:pop .16s ease-out}
+  .imp{flex-wrap:nowrap}.imp .impc{order:0;flex:0 0 170px}
+  .item[data-act]:hover,.nav button:hover,.chip:hover,table.t tr[data-act]:hover{color:var(--accent)}
+  .toast{bottom:36px}
+}
+@media (min-width:1000px) and (max-width:1239px){main>.s5,main>.s7{grid-column:span 6}main>.s4,main>.s8{grid-column:span 12}}
+@keyframes pop{from{transform:translate(-50%,-48%);opacity:.3}to{transform:translate(-50%,-50%);opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet.anim{animation:none}}

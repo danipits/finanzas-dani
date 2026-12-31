@@ -1,8 +1,8 @@
 /* Service worker: la app abre sin conexión.
    - Archivos de la app: primero la red (para recibir actualizaciones) y, sin conexión, la copia guardada.
    - Las peticiones a Supabase no se guardan nunca: tus datos no se quedan en esta caché. */
-const CACHE = 'finanzas-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest',
+const CACHE = 'finanzas-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'extras.js', 'app.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'assets/fonts/plus-jakarta-sans-latin-500-normal.woff2', 'assets/fonts/plus-jakarta-sans-latin-600-normal.woff2',
   'assets/fonts/plus-jakarta-sans-latin-700-normal.woff2', 'assets/fonts/plus-jakarta-sans-latin-800-normal.woff2'];

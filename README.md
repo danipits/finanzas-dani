@@ -5,6 +5,9 @@ App de finanzas personales para iPhone, Android y ordenador: gastos, ingresos, i
 - **Se instala desde el navegador** (PWA). No pasa por el App Store ni necesita cuenta de desarrollador de Apple.
 - **Cada usuario tiene su cuenta** (email y contraseña) y sus datos se guardan en Supabase, en la UE (Frankfurt).
 - **Sincroniza** entre el móvil y el ordenador, y **funciona sin conexión**: guarda una copia en el dispositivo y la sube cuando vuelve internet.
+- **Vista de móvil y de ordenador** con el mismo enlace: desde 1000 px de ancho aparece el menú lateral y las tarjetas en columnas.
+- **Color a elección de cada usuario**, guardado en su cuenta.
+- **Presupuestos por categoría, movimientos recurrentes, previsión de fin de mes, metas de ahorro e importación de extractos CSV** del banco.
 - **Face ID / huella con PIN de respaldo** para abrir la app.
 - **Acceso solo por invitación**: nadie puede registrarse por su cuenta.
 
@@ -13,6 +16,7 @@ App de finanzas personales para iPhone, Android y ordenador: gastos, ingresos, i
 | Archivo | Qué es |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | La app |
+| `extras.js` | Colores, presupuestos, recurrentes, metas e importación de extractos |
 | `config.js` | Dirección del proyecto de Supabase y clave *publishable* (pública a propósito) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Lo que permite instalarla y abrirla sin conexión |
 | `vendor/supabase.js` | Cliente oficial de Supabase (v2.121.0), incluido para no depender de terceros |
