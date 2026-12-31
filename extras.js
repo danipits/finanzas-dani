@@ -76,12 +76,12 @@ function budgetCard(R) {
   const over = rows.filter(r => r.spent > r.max).length, close = rows.filter(r => r.spent <= r.max && r.spent >= r.max * .8).length;
   return `<div class="card s6"><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Presupuestos</h2><button class="btn ghost sm" data-act="budgets">Editar</button></div>
   ${over || close ? `<div class="sm" style="margin-bottom:10px;font-weight:700;color:var(${over ? '--neg' : '--warn'})">${over ? over + (over > 1 ? ' categorías pasadas' : ' categoría pasada') + ' del límite' : ''}${over && close ? ' · ' : ''}${close ? close + ' cerca del límite' : ''}</div>` : ''}
-  <div class="list" style="gap:12px">${rows.map(r => { const p = r.spent / r.max, left = r.max - r.spent; return `<div><div class="row between sm"><b>${esc(r.cat)}</b><span class="num"><b>${eur(r.spent, { d: 0 })}</b> <span class="muted">de ${eur(r.max, { d: 0 })}</span></span></div><div class="bar" style="margin:5px 0 3px"><i style="width:${Math.min(100, p * 100)}%;background:var(${p > 1 ? '--neg' : p >= .8 ? '--warn' : '--brand2'})"></i></div><div class="xs ${left < 0 ? 'neg' : 'muted'}">${left < 0 ? 'Te has pasado ' + eur(-left, { d: 0 }) : 'Te quedan ' + eur(left, { d: 0 })}</div></div>`; }).join('')}</div></div>`;
+  <div class="list" style="gap:12px">${rows.map(r => { const p = r.spent / r.max, left = r.max - r.spent; return `<div><div class="row between sm"><b>${esc(r.cat)}</b><span class="num"><b>${eur(r.spent)}</b> <span class="muted">de ${eur(r.max)}</span></span></div><div class="bar" style="margin:5px 0 3px"><i style="width:${Math.min(100, p * 100)}%;background:var(${p > 1 ? '--neg' : p >= .8 ? '--warn' : '--brand2'})"></i></div><div class="xs ${left < 0 ? 'neg' : 'muted'}">${left < 0 ? 'Te has pasado ' + eur(-left) : 'Te quedan ' + eur(left)}</div></div>`; }).join('')}</div></div>`;
 }
 function budgetsForm() {
   const now = new Date(), t0 = monthStart(...addMonths(now.getFullYear(), now.getMonth(), -3)), t1 = monthStart(now.getFullYear(), now.getMonth());
   const av = {}; movsIn({ from: t0, to: t1 }, m => m.type === 'gasto').forEach(m => { av[m.cat] = (av[m.cat] || 0) + m.amount / 3; });
-  return head('Presupuestos') + `<div class="hint">Límite de gasto al mes. Deja en blanco las categorías que no quieras controlar.</div><div class="grid2">${expCats().map((c, i) => `<div class="field"><label for="bg${i}">${esc(c)}${av[c] ? ` <span class="xs">· media ${eur(av[c], { d: 0 })}</span>` : ''}</label><input class="inp bg" id="bg${i}" data-c="${esc(c)}" inputmode="decimal" placeholder="Sin límite" value="${S.budgets[c] ? fmtIn(S.budgets[c]) : ''}"></div>`).join('')}</div><button class="btn block" data-act="budgetsSave">Guardar</button>`;
+  return head('Presupuestos') + `<div class="hint">Límite de gasto al mes. Deja en blanco las categorías que no quieras controlar.</div><div class="grid2">${expCats().map((c, i) => `<div class="field"><label for="bg${i}">${esc(c)}${av[c] ? ` <span class="xs">· media ${eur(av[c])}</span>` : ''}</label><input class="inp bg" id="bg${i}" data-c="${esc(c)}" inputmode="decimal" placeholder="Sin límite" value="${S.budgets[c] ? fmtIn(S.budgets[c]) : ''}"></div>`).join('')}</div><button class="btn block" data-act="budgetsSave">Guardar</button>`;
 }
 
 /* ---------- movimientos recurrentes ---------- */
@@ -137,17 +137,17 @@ function forecastCard(P) {
   const recO = sum(S.recurring.filter(r => !r.off && r.group === 'ocio'), r => sum(S.movements.filter(x => x.id.startsWith('x' + r.id) && x.date >= monthStart(y, m)), x => x.amount));
   const pace = Math.max(0, T.ocio - recO) / d * (days - d), g = sum(up.filter(u => u.r.type === 'gasto'), u => u.r.amount), i = sum(up.filter(u => u.r.type === 'ingreso'), u => u.r.amount), v = sum(up.filter(u => u.r.type === 'inversion'), u => u.r.cat === 'Reembolso' ? -u.r.amount : u.r.amount);
   const bal = T.bal + i - g - v - pace;
-  return `<div class="card row between s6"><div><div class="muted sm">Previsión a fin de mes</div><div style="font-size:22px;font-weight:800" class="num ${bal >= 0 ? 'pos' : 'neg'}">${eur(bal, { sign: 1, d: 0 })}</div></div><div class="sm muted" style="text-align:right">Balance de hoy, recurrentes<br>pendientes y ritmo de ocio</div></div>`;
+  return `<div class="card row between s6"><div><div class="muted sm">Previsión a fin de mes</div><div style="font-size:22px;font-weight:800" class="num ${bal >= 0 ? 'pos' : 'neg'}">${eur(bal, { sign: 1 })}</div></div><div class="sm muted" style="text-align:right">Balance de hoy, recurrentes<br>pendientes y ritmo de ocio</div></div>`;
 }
 
 /* ---------- metas de ahorro ---------- */
 function goalInfo(g) {
   const left = Math.max(0, g.target - g.saved); if (!left) return '¡Conseguida!';
-  if (!g.date) return 'Faltan ' + eur(left, { d: 0 });
+  if (!g.date) return 'Faltan ' + eur(left);
   const n = new Date(), months = (Number(g.date.slice(0, 4)) - n.getFullYear()) * 12 + Number(g.date.slice(5, 7)) - 1 - n.getMonth();
-  return g.date < todayStr() ? 'Fecha pasada · faltan ' + eur(left, { d: 0 }) : 'Ahorra ' + eur(left / Math.max(1, months), { d: 0 }) + ' al mes hasta ' + MS[Number(g.date.slice(5, 7)) - 1] + ' ' + g.date.slice(0, 4);
+  return g.date < todayStr() ? 'Fecha pasada · faltan ' + eur(left) : 'Ahorra ' + eur(left / Math.max(1, months)) + ' al mes hasta ' + MS[Number(g.date.slice(5, 7)) - 1] + ' ' + g.date.slice(0, 4);
 }
-const goalLine = g => { const p = g.target > 0 ? Math.min(1, g.saved / g.target) : 0; return `<button class="goal" data-act="goalEdit" data-id="${g.id}"><span class="row between sm"><b>${esc(g.name)}</b><span class="num"><b>${eur(g.saved, { d: 0 })}</b> <span class="muted">de ${eur(g.target, { d: 0 })}</span></span></span><span class="bar" style="display:block;margin:6px 0 4px"><i style="width:${p * 100}%"></i></span><span class="xs muted">${Math.floor(p * 100)} % · ${goalInfo(g)}</span></button>`; };
+const goalLine = g => { const p = g.target > 0 ? Math.min(1, g.saved / g.target) : 0; return `<button class="goal" data-act="goalEdit" data-id="${g.id}"><span class="row between sm"><b>${esc(g.name)}</b><span class="num"><b>${eur(g.saved)}</b> <span class="muted">de ${eur(g.target)}</span></span></span><span class="bar" style="display:block;margin:6px 0 4px"><i style="width:${p * 100}%"></i></span><span class="xs muted">${Math.floor(p * 100)} % · ${goalInfo(g)}</span></button>`; };
 function goalsCard() { return S.goals.length ? `<div class="card s6"><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Metas de ahorro</h2><button class="btn ghost sm" data-act="goalNew">Añadir</button></div><div class="list" style="gap:14px">${S.goals.map(goalLine).join('')}</div></div>` : ''; }
 function goalsForm() { return head('Metas de ahorro') + '<div class="hint">Apunta cuánto llevas ahorrado para cada objetivo. No mueve dinero de tus cuentas.</div>' + (S.goals.length ? `<div class="card"><div class="list" style="gap:14px">${S.goals.map(goalLine).join('')}</div></div>` : '<div class="card empty">Por ejemplo: vacaciones, coche o fondo de emergencia.</div>') + '<button class="btn block" data-act="goalNew">Nueva meta</button>'; }
 function goalForm() {

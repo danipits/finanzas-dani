@@ -42,10 +42,9 @@ function load() {
 
 /* ---- formato ---- */
 const nf2 = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
-const nf0 = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, useGrouping: 'always' });
 function eur(v, o = {}) {
   if (S.settings.hide) return '•••• €';
-  const f = (o.d === 0 ? nf0 : nf2).format(Math.abs(v) < 0.005 ? 0 : v);
+  const f = nf2.format(Math.abs(v) < 0.005 ? 0 : v);
   return o.sign && v > 0 ? '+' + f : f;
 }
 function pct(v, o = {}) { if (!isFinite(v)) return '—'; const s = (v * 100).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %'; return o.sign && v > 0 ? '+' + s : s; }
@@ -203,7 +202,7 @@ function lineChart(host, cfg) {
     const i = Math.max(0, Math.min(n - 1, Math.round((px - pl) / ((W - pl - pr) / Math.max(1, n - 1)))));
     cx.setAttribute('x1', x(i)); cx.setAttribute('x2', x(i)); cx.setAttribute('opacity', 1);
     dots.innerHTML = cfg.series.map(s => `<circle cx="${x(i)}" cy="${y(s.vals[i])}" r="4.5" fill="${s.color}" stroke="${css('--surface')}" stroke-width="2"/>`).join('');
-    tipShow(host, `<b>${esc(cfg.labels[i])}</b>` + cfg.series.map(s => `${esc(s.name)}: ${eur(s.vals[i], { d: 0 })}`).join('<br>'), x(i) * r.width / W, y(Math.max(...cfg.series.map(s => s.vals[i]))) * r.height / H - 8);
+    tipShow(host, `<b>${esc(cfg.labels[i])}</b>` + cfg.series.map(s => `${esc(s.name)}: ${eur(s.vals[i])}`).join('<br>'), x(i) * r.width / W, y(Math.max(...cfg.series.map(s => s.vals[i]))) * r.height / H - 8);
   };
   svg.addEventListener('pointerdown', move); svg.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) move(e); });
   svg.addEventListener('pointerleave', () => { cx.setAttribute('opacity', 0); dots.innerHTML = ''; tipHide(host); });
@@ -235,7 +234,7 @@ function barChart(host, cfg) {
     const i = Math.floor((px - pl) / gw); if (i < 0 || i >= n) return tipHide(host);
     svg.querySelectorAll('rect').forEach(b => b.setAttribute('opacity', b.dataset.i == i ? 1 : .35));
     const top = Math.min(...cfg.series.map(s => y(Math.max(0, s.vals[i]))));
-    tipShow(host, `<b>${esc(cfg.labels[i])}</b>` + cfg.series.map(s => `${esc(s.name)}: ${eur(s.vals[i], { d: 0 })}`).join('<br>'), (pl + gw * i + gw / 2) * r.width / W, top * r.height / H - 6);
+    tipShow(host, `<b>${esc(cfg.labels[i])}</b>` + cfg.series.map(s => `${esc(s.name)}: ${eur(s.vals[i])}`).join('<br>'), (pl + gw * i + gw / 2) * r.width / W, top * r.height / H - 6);
   };
   svg.addEventListener('pointerdown', sel); svg.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') sel(e); });
   svg.addEventListener('pointerleave', () => { svg.querySelectorAll('rect').forEach(b => b.setAttribute('opacity', 1)); tipHide(host); });
@@ -256,12 +255,12 @@ function donut(host, items, cfg = {}) {
       `<path data-i="${i}" d="M${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${large} 0 ${x3},${y3}Z" fill="${it.color}"/>`;
     a0 += frac * Math.PI * 2;
   });
-  host.innerHTML = `<div class="row" style="align-items:center;gap:14px"><svg viewBox="0 0 160 160" style="width:150px;flex:none" role="img" aria-label="${esc(cfg.title || 'Reparto')}">${paths}<text id="dl" x="80" y="76" text-anchor="middle" font-size="9.5" font-weight="700" fill="${css('--muted')}">${esc(cfg.center || 'Total')}</text><text id="dv" x="80" y="94" text-anchor="middle" font-size="14" font-weight="800" fill="${css('--fg')}">${S.settings.hide ? '••••' : esc(short(total))}</text></svg>
+  host.innerHTML = `<div class="row" style="align-items:center;gap:14px"><svg viewBox="0 0 160 160" style="width:150px;flex:none" role="img" aria-label="${esc(cfg.title || 'Reparto')}">${paths}<text id="dl" x="80" y="76" text-anchor="middle" font-size="9.5" font-weight="700" fill="${css('--muted')}">${esc(cfg.center || 'Total')}</text><text id="dv" x="80" y="94" text-anchor="middle" font-size="${eur(total).length > 11 ? 10.5 : 12.5}" font-weight="800" fill="${css('--fg')}">${eur(total)}</text></svg>
   <div class="grow list" style="gap:0">${list.map((it, i) => `<button class="row sm" data-i="${i}" style="padding:5px 0;justify-content:space-between;text-align:left"><span class="row" style="gap:7px;min-width:0"><i style="width:10px;height:10px;border-radius:3px;background:${it.color};flex:none"></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.label)}</span></span><b class="num">${(it.value / total * 100).toFixed(0)}%</b></button>`).join('')}</div></div>`;
   const dl = host.querySelector('#dl'), dv = host.querySelector('#dv');
   const pick = i => {
     host.querySelectorAll('path,circle[data-i]').forEach(p => p.setAttribute('opacity', p.dataset.i == i ? 1 : .3));
-    const it = list[i]; dl.textContent = it.label.length > 14 ? it.label.slice(0, 13) + '…' : it.label; dv.textContent = S.settings.hide ? '••••' : eur(it.value, { d: 0 });
+    const it = list[i]; dl.textContent = it.label.length > 14 ? it.label.slice(0, 13) + '…' : it.label; dv.textContent = S.settings.hide ? '••••' : eur(it.value);
     dv.setAttribute('font-size', '12');
   };
   host.querySelectorAll('[data-i]').forEach(el => el.addEventListener('click', () => pick(el.dataset.i)));
@@ -328,15 +327,15 @@ function viewHome() {
     donut($('#ch-cat'), groupBy(movsIn(R, m => m.type === 'gasto'), m => m.cat), { center: 'Gastos' });
   });
   return topbar(S.settings.name ? 'Hola, ' + S.settings.name : 'Hola', 'Tu resumen', `<button class="iconbtn" data-act="hide" aria-label="Ocultar importes">${S.settings.hide ? I.eyeoff : I.eye}</button>`) + `<main>
-  <section class="hero split-hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(tot, { d: 0 })}</div>
-   <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">${d >= 0 ? '▲' : '▼'} ${eur(d, { sign: 1, d: 0 })} este mes</span><span class="sub">líquido ${eur(liq, { d: 0 })}</span></div>
-   <div class="split"><div><b class="num">${eur(cash, { d: 0 })}</b><span>En cuentas</span></div><div><b class="num">${eur(invs, { d: 0 })}</b><span>Inversiones</span></div><div><b class="num">${eur(bi, { d: 0 })}</b><span>Bienes</span></div></div>
+  <section class="hero split-hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(tot)}</div>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">${d >= 0 ? '▲' : '▼'} ${eur(d, { sign: 1 })} este mes</span><span class="sub">líquido ${eur(liq)}</span></div>
+   <div class="split"><div><b class="num">${eur(cash)}</b><span>En cuentas</span></div><div><b class="num">${eur(invs)}</b><span>Inversiones</span></div><div><b class="num">${eur(bi)}</b><span>Bienes</span></div></div>
    <div id="ch-nw" class="chart" style="margin-top:6px;--c:#fff"></div></section>
   ${pnav(P, 'home')}
-  <div class="kpis s8"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing, { d: 0 })}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas, { d: 0 })}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv, { d: 0 })}</div></div></div>
+  <div class="kpis s8"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing)}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas)}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv)}</div></div></div>
   <div class="card row between s4"><div><div class="muted sm">Balance del periodo</div><div style="font-size:22px;font-weight:800" class="num ${T.bal >= 0 ? 'pos' : 'neg'}">${eur(T.bal, { sign: 1 })}</div></div><div class="sm muted" style="text-align:right">Ingresos − gastos<br>− inversión</div></div>
   ${budgetCard(R)}
-  <div class="card"><h2>Regla 50 / 30 / 20</h2><div class="list" style="gap:14px">${rule.map(([n, v, t, c]) => { const real = base > 0 ? v / base : 0; return `<div><div class="row between sm"><b>${n}</b><span class="num"><b>${pct(real)}</b> <span class="muted">de ${Math.round(t * 100)} % · ${eur(v, { d: 0 })}</span></span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, real * 100)}%;background:${c}"></i><u style="left:${t * 100}%"></u></div></div>`; }).join('')}</div><div class="hint" style="margin-top:10px">La marca vertical es el objetivo teórico sobre tus ingresos del periodo.</div></div>
+  <div class="card"><h2>Regla 50 / 30 / 20</h2><div class="list" style="gap:14px">${rule.map(([n, v, t, c]) => { const real = base > 0 ? v / base : 0; return `<div><div class="row between sm"><b>${n}</b><span class="num"><b>${pct(real)}</b> <span class="muted">de ${Math.round(t * 100)} % · ${eur(v)}</span></span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, real * 100)}%;background:${c}"></i><u style="left:${t * 100}%"></u></div></div>`; }).join('')}</div><div class="hint" style="margin-top:10px">La marca vertical es el objetivo teórico sobre tus ingresos del periodo.</div></div>
   <div class="card s7"><h2>Ingresos y gastos por mes</h2><div id="ch-ig" class="chart"></div></div>
   <div class="card s5"><h2>Gastos por categoría · ${esc(R.label)}</h2><div id="ch-cat" class="chart"></div></div>
   ${upcomingCard()}${goalsCard()}${forecastCard(P)}
@@ -366,7 +365,7 @@ function viewMov() {
     return `<button class="item" data-act="editMov" data-id="${m.id}" ${m.nc ? 'style="opacity:.55"' : ''}>${icon(m.type === 'inversion' ? movTitle(m) : m.cat)}<span class="grow"><div class="t">${esc(movTitle(m))}</div><div class="s">${esc(movSub(m))}${m.nc ? ' · <b>No computable</b>' : ''}</div></span><span class="a num ${cl}">${m.type === 'traspaso' ? '' : out ? '−' : '+'}${eur(m.amount)}</span></button>`; }).join('')}</div></div>`).join('');
   return topbar('Movimientos', 'Gastos, ingresos e inversión') + `<main>${pnav(P, 'mov')}
   <div class="seg">${[['gasto', 'Gastos'], ['ingreso', 'Ingresos'], ['inversion', 'Inversión'], ['todo', 'Todo']].map(([k, l]) => `<button class="${tp === k ? 'on' : ''}" data-act="movType" data-v="${k}">${l}</button>`).join('')}</div>
-  ${tp === 'todo' ? (() => { const T = totals(R); return `<div class="kpis"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing, { d: 0 })}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas, { d: 0 })}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv, { d: 0 })}</div></div></div>`; })() :
+  ${tp === 'todo' ? (() => { const T = totals(R); return `<div class="kpis"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing)}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas)}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv)}</div></div></div>`; })() :
       `<div class="card"><div class="muted sm">Total ${{ gasto: 'gastado', ingreso: 'ingresado', inversion: 'invertido' }[tp]}</div><div style="font-size:30px;font-weight:800;color:${color}" class="num">${sgn}${eur(tot)}</div>${R.months > 1 ? '<div id="mv-bar" class="chart" style="margin-top:8px"></div>' : ''}<div id="mv-don" class="chart" style="margin-top:12px"></div></div>`}
   <div class="mv-list"><input class="inp" id="q" type="search" placeholder="Buscar movimiento, nota o cuenta" value="${esc(P.q)}" data-in="movq" aria-label="Buscar">
   ${dayHtml || '<div class="card empty">No hay movimientos en este periodo.<br>Pulsa + para añadir el primero.</div>'}</div></main>`;
@@ -390,15 +389,15 @@ function viewInv() {
   const plats = [...new Set(rows.map(r => r.inv.platform))];
   const m0 = monthStart(ry, rm), pend = S.investments.filter(i => i.start < end && !S.snapshots.some(x => x.inv === i.id && x.date >= m0 && x.date < end)).length;
   return topbar('Inversiones', 'Cartera y rentabilidad', `<button class="iconbtn" data-act="newInv" aria-label="Añadir inversión">${I.plus}</button>`) + `<main>
-  <section class="hero"><div class="lbl">Valor de la cartera</div><div class="big num">${eur(V, { d: 0 })}</div>
-   <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">${TG >= 0 ? '▲' : '▼'} ${eur(TG, { sign: 1, d: 0 })} · ${pct(Iv > 0 ? TG / Iv : 0, { sign: 1 })} total</span></div>
-   <div class="split"><div><b class="num">${eur(Iv, { d: 0 })}</b><span>Aportado</span></div><div><b class="num">${eur(PG, { sign: 1, d: 0 })}</b><span>Ganancia ${RANGES[k][0] === 'Total' ? 'total' : 'últimos ' + RANGES[k][0]}</span></div><div><b class="num">${pct(PB > 0 ? PG / PB : 0, { sign: 1 })}</b><span>Rentabilidad</span></div></div><div style="height:8px"></div></section>
+  <section class="hero"><div class="lbl">Valor de la cartera</div><div class="big num">${eur(V)}</div>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">${TG >= 0 ? '▲' : '▼'} ${eur(TG, { sign: 1 })} · ${pct(Iv > 0 ? TG / Iv : 0, { sign: 1 })} total</span></div>
+   <div class="split"><div><b class="num">${eur(Iv)}</b><span>Aportado</span></div><div><b class="num">${eur(PG, { sign: 1 })}</b><span>Ganancia ${RANGES[k][0] === 'Total' ? 'total' : 'últimos ' + RANGES[k][0]}</span></div><div><b class="num">${pct(PB > 0 ? PG / PB : 0, { sign: 1 })}</b><span>Rentabilidad</span></div></div><div style="height:8px"></div></section>
   <div class="card row between"><div><b>Valores de ${MONTHS[rm]}</b><div class="hint">${pend ? 'Faltan ' + pend + ' por actualizar' : 'Todos al día'}</div></div><button class="btn sm" data-act="monthVals">Actualizar valores</button></div>
   <div class="chips">${Object.entries(RANGES).map(([kk, [l]]) => `<button class="chip ${k === kk ? 'on' : ''}" data-act="invRange" data-v="${kk}">${l}</button>`).join('')}</div>
   <div class="card s12"><h2>Valor frente a aportado</h2><div id="ch-inv" class="chart"></div></div>
   ${S.investments.length ? '' : '<div class="card empty">Aún no tienes inversiones.<br>Pulsa + arriba para añadir la primera.</div>'}
   ${plats.map(pl => { const rs = rows.filter(r => r.inv.platform === pl); const pv = sum(rs, r => r.v), pi = sum(rs, r => r.inv$);
-    return `<div class="card"><div class="row between" style="margin-bottom:4px"><div><b>${esc(pl)}</b><div class="xs muted">${rs.length} producto${rs.length > 1 ? 's' : ''}</div></div><div style="text-align:right"><b class="num">${eur(pv, { d: 0 })}</b><div>${gainBadge(pv - pi, pi)}</div></div></div><div class="list">${rs.map(r => `<button class="item" data-act="invDetail" data-id="${r.inv.id}">${icon(r.inv.name)}<span class="grow"><div class="t">${esc(r.inv.name)}</div><div class="s">${esc(r.inv.kind)} · ${RANGES[k][0]}: <span class="${r.g.gain >= 0 ? 'pos' : 'neg'}">${eur(r.g.gain, { sign: 1, d: 0 })}</span></div></span>${spark(r.inv)}<span class="a"><div class="num">${eur(r.v, { d: 0 })}</div>${gainBadge(r.tg, r.inv$)}</span></button>`).join('')}</div></div>`; }).join('')}
+    return `<div class="card"><div class="row between" style="margin-bottom:4px"><div><b>${esc(pl)}</b><div class="xs muted">${rs.length} producto${rs.length > 1 ? 's' : ''}</div></div><div style="text-align:right"><b class="num">${eur(pv)}</b><div>${gainBadge(pv - pi, pi)}</div></div></div><div class="list">${rs.map(r => `<button class="item" data-act="invDetail" data-id="${r.inv.id}">${icon(r.inv.name)}<span class="grow"><div class="t">${esc(r.inv.name)}</div><div class="s">${esc(r.inv.kind)} · ${RANGES[k][0]}: <span class="${r.g.gain >= 0 ? 'pos' : 'neg'}">${eur(r.g.gain, { sign: 1 })}</span></div></span>${spark(r.inv)}<span class="a"><div class="num">${eur(r.v)}</div>${gainBadge(r.tg, r.inv$)}</span></button>`).join('')}</div></div>`; }).join('')}
   </main>`;
 }
 
@@ -448,9 +447,9 @@ function buildReport(R) {
 }
 const fmtCell = (v, j, kind) => {
   if (typeof v === 'string') return esc(v);
-  if (['gasto', 'ingreso', 'inversion'].includes(kind)) return j === 1 ? eur(v, { d: 0 }) : j === 2 ? pct(v) : String(v);
+  if (['gasto', 'ingreso', 'inversion'].includes(kind)) return j === 1 ? eur(v) : j === 2 ? pct(v) : String(v);
   if (kind === 'rentabilidad' && j === 5) return pct(v, { sign: 1 });
-  return eur(v, { d: 0 });
+  return eur(v);
 };
 function viewRep() {
   const R = UI.rep, rep = buildReport(R);
@@ -473,12 +472,13 @@ function viewRep() {
    ${['M', 'T', 'S', 'A'].includes(R.mode) ? pnav(R, 'rep').replace(/<div class="seg"[\s\S]*$/, '') : ''}
    ${R.mode === 'CUSTOM' ? `<div class="grid2"><div class="field"><label for="rp-from">Desde</label><input class="inp" id="rp-from" type="date" value="${R.from}" data-in="rp-from"></div><div class="field"><label for="rp-to">Hasta</label><input class="inp" id="rp-to" type="date" value="${R.to}" data-in="rp-to"></div></div>` : ''}</div>
   <div class="card s8"><h2>${esc(KINDS[R.kind])} · ${esc(rep.rg.label)}</h2>${tot !== null ? `<div style="font-size:26px;font-weight:800" class="num">${eur(tot)}</div>` : ''}<div id="rp-ch" class="chart" style="margin-top:10px"></div></div>
-  <div class="card s12"><div class="scroll-x"><table class="t"><thead><tr>${rep.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rep.rows.map(r => `<tr>${r.map((v, j) => `<td class="num">${fmtCell(v, j, R.kind)}</td>`).join('')}</tr>`).join('')}</tbody>${tot !== null ? `<tfoot><tr><td>Total</td><td class="num">${eur(tot, { d: 0 })}</td><td></td><td class="num">${sum(rep.rows, r => r[3])}</td></tr></tfoot>` : ''}</table></div>
+  <div class="card s12"><div class="scroll-x"><table class="t"><thead><tr>${rep.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rep.rows.map(r => `<tr>${r.map((v, j) => `<td class="num">${fmtCell(v, j, R.kind)}</td>`).join('')}</tr>`).join('')}</tbody>${tot !== null ? `<tfoot><tr><td>Total</td><td class="num">${eur(tot)}</td><td></td><td class="num">${sum(rep.rows, r => r[3])}</td></tr></tfoot>` : ''}</table></div>
    <div class="row" style="gap:10px;margin-top:14px"><button class="btn grow" data-act="repCopy">Copiar CSV</button></div></div></main>`;
 }
 function reportCSV() {
   const rep = buildReport(UI.rep); const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const cell = v => typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : q(v);
+  const money = j => ['gasto', 'ingreso', 'inversion'].includes(UI.rep.kind) ? j === 1 : !(UI.rep.kind === 'rentabilidad' && j === 5);
+  const cell = (v, j) => typeof v === 'number' ? (money(j) ? fmtIn(v) : String(Math.round(v * 1e4) / 1e4).replace('.', ',')) : q(v);
   return [rep.head.map(q).join(';'), ...rep.rows.map(r => r.map(cell).join(';'))].join('\n');
 }
 
@@ -486,10 +486,10 @@ function reportCSV() {
 function viewCuentas() {
   const cash = sum(S.accounts, a => accBal(a)), invs = sum(S.investments, i => invValue(i)), bi = bienes();
   return topbar('Mi dinero', 'Bancos, fondos y ajustes') + `<main>
-  <section class="hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(cash + invs + bi, { d: 0 })}</div><div class="sub">Cuentas + inversiones + bienes</div><div style="height:6px"></div></section>
+  <section class="hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(cash + invs + bi)}</div><div class="sub">Cuentas + inversiones + bienes</div><div style="height:6px"></div></section>
   <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bancos y cuentas</h2><button class="btn sm" data-act="newAcc">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.accounts.map(a => `<button class="item" data-act="editAcc" data-id="${a.id}">${icon(a.name)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind || 'Cuenta')}</div></span><span class="a num ${accBal(a) < 0 ? 'neg' : ''}">${eur(accBal(a))}</span></button>`).join('') || '<div class="empty">Añade tu primer banco.</div>'}</div></div>
-  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Fondos e inversiones</h2><button class="btn sm" data-act="newInv">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.investments.map(i => `<button class="item" data-act="invDetail" data-id="${i.id}">${icon(i.name)}<span class="grow"><div class="t">${esc(i.name)}</div><div class="s">${esc(i.platform)}</div></span><span class="a num">${eur(invValue(i), { d: 0 })}</span></button>`).join('')}</div></div>
-  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bienes</h2><button class="btn sm" data-act="newAsset">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.assets.map(a => `<button class="item" data-act="editAsset" data-id="${a.id}">${icon(a.name)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind)}</div></span><span class="a num">${eur(a.value, { d: 0 })}</span></button>`).join('')}</div></div>
+  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Fondos e inversiones</h2><button class="btn sm" data-act="newInv">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.investments.map(i => `<button class="item" data-act="invDetail" data-id="${i.id}">${icon(i.name)}<span class="grow"><div class="t">${esc(i.name)}</div><div class="s">${esc(i.platform)}</div></span><span class="a num">${eur(invValue(i))}</span></button>`).join('')}</div></div>
+  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bienes</h2><button class="btn sm" data-act="newAsset">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.assets.map(a => `<button class="item" data-act="editAsset" data-id="${a.id}">${icon(a.name)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind)}</div></span><span class="a num">${eur(a.value)}</span></button>`).join('')}</div></div>
   ${planCard()}
   <div class="card"><h2>Categorías</h2><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ghost sm" data-act="manageCats">Gestionar categorías</button></div></div>
   <div class="card" style="display:flex;flex-direction:column;gap:12px"><h2 style="margin:0">Ajustes</h2>
@@ -621,7 +621,7 @@ function invDetail(id) {
     <div class="seg">${[['S', '6 meses'], ['A', 'Año ' + ry], ['T', 'Todo']].map(([k, l]) => `<button class="${DET.range === k ? 'on' : ''}" data-act="detRange" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="card"><h2>Valor frente a aportado</h2><div id="ds-ch" class="chart"></div></div>
     <div class="card"><h2>Ganancia de cada mes</h2><div id="ds-bar" class="chart"></div></div>
-    <div class="card"><h2>Mes a mes</h2><div class="scroll-x"><table class="t"><thead><tr><th>Mes</th><th>Aportado</th><th>Valor</th><th>Ganancia</th><th>%</th></tr></thead><tbody>${rows.slice().reverse().map(r => `<tr data-act="editVal" data-id="${id}" data-d="${r.date}" style="cursor:pointer"><td>${r.label}${r.has ? '' : ' <span class="xs muted">· sin valor</span>'}</td><td class="num">${eur(r.inv, { d: 0 })}</td><td class="num">${eur(r.v, { d: 0 })}</td><td class="num ${r.gain >= 0 ? 'pos' : 'neg'}">${eur(r.gain, { sign: 1, d: 0 })}</td><td class="num">${r.pct === null ? '—' : pct(r.pct, { sign: 1 })}</td></tr>`).join('')}</tbody></table></div><div class="hint" style="margin-top:8px">Toca un mes para escribir o corregir su valor.</div></div>
+    <div class="card"><h2>Mes a mes</h2><div class="scroll-x"><table class="t"><thead><tr><th>Mes</th><th>Aportado</th><th>Valor</th><th>Ganancia</th><th>%</th></tr></thead><tbody>${rows.slice().reverse().map(r => `<tr data-act="editVal" data-id="${id}" data-d="${r.date}" style="cursor:pointer"><td>${r.label}${r.has ? '' : ' <span class="xs muted">· sin valor</span>'}</td><td class="num">${eur(r.inv)}</td><td class="num">${eur(r.v)}</td><td class="num ${r.gain >= 0 ? 'pos' : 'neg'}">${eur(r.gain, { sign: 1 })}</td><td class="num">${r.pct === null ? '—' : pct(r.pct, { sign: 1 })}</td></tr>`).join('')}</tbody></table></div><div class="hint" style="margin-top:8px">Toca un mes para escribir o corregir su valor.</div></div>
     <div class="grid2"><button class="btn ghost" data-act="editInv" data-id="${id}">Editar datos</button><button class="btn danger" data-act="delInv" data-id="${id}">${DET.del ? 'Confirmar borrado' : 'Eliminar'}</button></div>`;
   fn.mount = s => {
     lineChart(s.querySelector('#ds-ch'), { labels: rows.map(r => r.label), series: [{ name: 'Valor', color: css('--c2'), vals: rows.map(r => r.v), area: true }, { name: 'Aportado', color: css('--muted'), vals: rows.map(r => r.inv), dash: true }], h: 180 });
@@ -689,8 +689,11 @@ function download(name, text, type) {
 const head = (title, extra = '') => `<div class="row between"><button class="iconbtn" data-act="closeSheet" aria-label="Cerrar">${I.x}</button><h3>${esc(title)}</h3><div style="min-width:38px">${extra}</div></div>`;
 const field = (id, label, val, o = {}) => `<div class="field"><label for="${id}">${label}</label><input class="inp" id="${id}" data-f="${o.f || id}" value="${esc(val)}" ${o.type ? `type="${o.type}"` : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} ${o.mode ? `inputmode="${o.mode}"` : ''} ${o.list ? `list="${o.list}"` : ''}></div>`;
 const num = s => parseFloat(String(s).replace(/\./g, '').replace(',', '.')) || 0;
-const num2 = s => parseFloat(String(s).replace(',', '.')) || 0;
-const fmtIn = v => String(Math.round(v * 100) / 100).replace('.', ',');
+const num2 = s => numES(s) || 0;
+/* participaciones: aquí el punto es decimal (3.4567), salvo que haya también coma */
+const numSh = s => /,/.test(String(s)) ? num2(s) : parseFloat(s) || 0;
+const fmtIn = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+const fmtSh = v => String(Math.round(v * 1e8) / 1e8).replace('.', ',');
 function jumpTo(date) { const y = Number(date.slice(0, 4)), m = Number(date.slice(5, 7)) - 1; UI.home.y = UI.mov.y = y; UI.home.m = UI.mov.m = m; }
 
 /* ---------- añadir / editar movimiento (estilo Fintonic) ---------- */
@@ -734,7 +737,7 @@ function saveMov() {
   if (t === 'traspaso' && (!F.acc2 || F.acc2 === F.acc)) return toast('Elige dos cuentas distintas');
   const m = { id: F.id || uid('m'), date: F.date || todayStr(), type: t, amount, note: F.note.trim(), acc: F.acc, cat: t === 'traspaso' ? 'Traspaso' : t === 'inversion' ? (F.cat === 'Reembolso' ? 'Reembolso' : 'Aportación') : F.cat };
   if (F.nc && (t === 'gasto' || t === 'ingreso')) m.nc = true;
-  if (t === 'gasto') m.group = F.group; if (t === 'inversion') { m.inv = F.inv; if (num2(F.sh) > 0) m.shares = num2(F.sh); } if (t === 'traspaso') m.acc2 = F.acc2;
+  if (t === 'gasto') m.group = F.group; if (t === 'inversion') { m.inv = F.inv; if (numSh(F.sh) > 0) m.shares = numSh(F.sh); } if (t === 'traspaso') m.acc2 = F.acc2;
   const i = S.movements.findIndex(x => x.id === m.id); if (i >= 0) S.movements[i] = m; else S.movements.push(m);
   if (!F.id && F.rep && t !== 'traspaso') S.recurring.push(recFromMov(m, F.rep));
   save(); jumpTo(m.date); UI.mov.type = t === 'traspaso' ? 'todo' : t; closeSheet(); toast('Guardado');
@@ -782,12 +785,12 @@ function saveNewInv() {
   const name = FORM.name.trim(); if (!name) return toast('Pon un nombre');
   const val = num2(FORM.val), inv = FORM.inv === '' ? val : num2(FORM.inv), start = FORM.start || todayStr();
   const o = { id: uid('i'), name, platform: FORM.platform.trim() || 'Sin plataforma', kind: FORM.kind, open_val: val, open_inv: inv, start };
-  if (FORM.shares) o.shares = num2(FORM.shares);
+  if (FORM.shares) o.shares = numSh(FORM.shares);
   S.investments.push(o); S.snapshots.push({ inv: o.id, date: start, value: val });
   save(); jumpTo(start); closeSheet(); toast('Inversión añadida');
 }
 function editInvForm(id) {
-  const inv = invById(id); FORM = { id, name: inv.name, platform: inv.platform, kind: inv.kind, shares: invShares(inv) ? fmtIn(invShares(inv)) : '', oinv: fmtIn(invInvested(inv)) };
+  const inv = invById(id); FORM = { id, name: inv.name, platform: inv.platform, kind: inv.kind, shares: invShares(inv) ? fmtSh(invShares(inv)) : '', oinv: fmtIn(invInvested(inv)) };
   reopen(() => head('Editar inversión') + field('ei1', 'Nombre', FORM.name, { f: 'name' }) + field('ei2', 'Plataforma', FORM.platform, { f: 'platform', list: 'plats2' }) + `<datalist id="plats2">${[...new Set(S.investments.map(i => i.platform))].map(p => `<option value="${esc(p)}">`).join('')}</datalist><div class="field"><label for="ei3">Tipo</label><select class="inp" id="ei3" data-f="kind">${[...new Set([...KINDS_INV, FORM.kind])].map(k => `<option ${k === FORM.kind ? 'selected' : ''}>${k}</option>`).join('')}</select></div>` + field('ei4', 'Nº de acciones o participaciones (total)', FORM.shares, { f: 'shares', mode: 'decimal', ph: 'Opcional' }) + field('ei5', 'Total aportado (€)', FORM.oinv, { f: 'oinv', mode: 'decimal' }) + '<div class="hint">Con el total aportado y el nº de acciones se calcula cuánto crece el producto. Si los corriges, la app ajusta el resto para que cuadren; las aportaciones nuevas se suman solas.</div><button class="btn block" data-act="saveEditInv">Guardar</button>');
 }
 
@@ -867,7 +870,7 @@ const ACT = {
   saveVal: () => { const v = num2(FORM.val), d = FORM.date || todayStr(); S.snapshots = S.snapshots.filter(x => !(x.inv === FORM.id && x.date === d)); S.snapshots.push({ inv: FORM.id, date: d, value: v }); save(); jumpTo(d); toast('Valor actualizado'); if (DET.open) invDetail(FORM.id); else closeSheet(); },
   aportar: d => { DET.open = false; openMov(null, { type: 'inversion', cat: 'Aportación', inv: d.id }); },
   editInv: d => editInvForm(d.id),
-  saveEditInv: () => { const i = invById(FORM.id); i.name = FORM.name.trim() || i.name; i.platform = FORM.platform.trim() || i.platform; i.kind = FORM.kind; i.shares = FORM.shares === '' ? 0 : num2(FORM.shares) - (invShares(i) - (i.shares || 0)); if (FORM.oinv !== '') i.open_inv = num2(FORM.oinv) - (invInvested(i) - i.open_inv); save(); closeSheet(); toast('Guardado'); },
+  saveEditInv: () => { const i = invById(FORM.id); i.name = FORM.name.trim() || i.name; i.platform = FORM.platform.trim() || i.platform; i.kind = FORM.kind; i.shares = FORM.shares === '' ? 0 : numSh(FORM.shares) - (invShares(i) - (i.shares || 0)); if (FORM.oinv !== '') i.open_inv = num2(FORM.oinv) - (invInvested(i) - i.open_inv); save(); closeSheet(); toast('Guardado'); },
   delInv: d => { if (!DET.del) { DET.del = true; return invDetail(d.id); } DET.del = false; DET.open = false; S.investments = S.investments.filter(i => i.id !== d.id); S.snapshots = S.snapshots.filter(x => x.inv !== d.id); save(); closeSheet(); toast('Inversión eliminada'); },
   newAsset: () => openAsset(), editAsset: d => openAsset(d.id),
   saveAsset: () => { const n = FORM.name.trim(); if (!n) return toast('Pon un nombre'); const v = num2(FORM.val); if (FORM.id) Object.assign(S.assets.find(a => a.id === FORM.id), { name: n, kind: FORM.kind, value: v }); else S.assets.push({ id: uid('b'), name: n, kind: FORM.kind, value: v }); save(); closeSheet(); toast('Guardado'); },
