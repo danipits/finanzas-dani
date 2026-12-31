@@ -7,6 +7,7 @@ function ensureExtras(s) {
   if (!s.budgets || typeof s.budgets !== 'object') s.budgets = {};
   if (!Array.isArray(s.recurring)) s.recurring = [];
   if (!Array.isArray(s.goals)) s.goals = [];
+  ensurePlus(s);
   return s;
 }
 /* acepta 1.234,56 · 1234,56 · 1234.56 · 1,234.56 */
@@ -76,7 +77,7 @@ function budgetCard(R) {
   const over = rows.filter(r => r.spent > r.max).length, close = rows.filter(r => r.spent <= r.max && r.spent >= r.max * .8).length;
   return `<div class="card s6"><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Presupuestos</h2><button class="btn ghost sm" data-act="budgets">Editar</button></div>
   ${over || close ? `<div class="sm" style="margin-bottom:10px;font-weight:700;color:var(${over ? '--neg' : '--warn'})">${over ? over + (over > 1 ? ' categorías pasadas' : ' categoría pasada') + ' del límite' : ''}${over && close ? ' · ' : ''}${close ? close + ' cerca del límite' : ''}</div>` : ''}
-  <div class="list" style="gap:12px">${rows.map(r => { const p = r.spent / r.max, left = r.max - r.spent; return `<div><div class="row between sm"><b>${esc(r.cat)}</b><span class="num"><b>${eur(r.spent)}</b> <span class="muted">de ${eur(r.max)}</span></span></div><div class="bar" style="margin:5px 0 3px"><i style="width:${Math.min(100, p * 100)}%;background:var(${p > 1 ? '--neg' : p >= .8 ? '--warn' : '--brand2'})"></i></div><div class="xs ${left < 0 ? 'neg' : 'muted'}">${left < 0 ? 'Te has pasado ' + eur(-left) : 'Te quedan ' + eur(left)}</div></div>`; }).join('')}</div></div>`;
+  <div class="list" style="gap:12px">${rows.map(r => { const p = r.spent / r.max, left = r.max - r.spent; return `<div><div class="row between sm"><span class="row" style="gap:7px">${miniIcon(r.cat)}<b>${esc(r.cat)}</b></span><span class="num"><b>${eur(r.spent)}</b> <span class="muted">de ${eur(r.max)}</span></span></div><div class="bar" style="margin:5px 0 3px"><i style="width:${Math.min(100, p * 100)}%;background:var(${p > 1 ? '--neg' : p >= .8 ? '--warn' : '--brand2'})"></i></div><div class="xs ${left < 0 ? 'neg' : 'muted'}">${left < 0 ? 'Te has pasado ' + eur(-left) : 'Te quedan ' + eur(left)}</div></div>`; }).join('')}</div></div>`;
 }
 function budgetsForm() {
   const now = new Date(), t0 = monthStart(...addMonths(now.getFullYear(), now.getMonth(), -3)), t1 = monthStart(now.getFullYear(), now.getMonth());
@@ -89,7 +90,7 @@ const EVERY = { 1: 'Cada mes', 2: 'Cada 2 meses', 3: 'Cada 3 meses', 6: 'Cada 6 
 function recNext(date, every, day) { const [y, m] = addMonths(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(every)); return ymd(y, m, Math.min(day, new Date(y, m + 1, 0).getDate())); }
 function recFromMov(m, every) {
   const r = { id: uid('r'), type: m.type, cat: m.cat, amount: m.amount, acc: m.acc, note: m.note || '', every: Number(every), day: Number(m.date.slice(8)) };
-  if (m.group) r.group = m.group; if (m.inv) r.inv = m.inv; if (m.nc) r.nc = true;
+  if (m.group) r.group = m.group; if (m.inv) r.inv = m.inv; if (m.nc) r.nc = true; if (m.debt) r.debt = m.debt; if (m.tags) r.tags = m.tags;
   r.next = recNext(m.date, r.every, r.day); while (r.next <= todayStr()) r.next = recNext(r.next, r.every, r.day);
   return r;
 }
@@ -99,11 +100,13 @@ function runRecurring() {
   S.recurring.forEach(r => {
     if (r.off || !accById(r.acc) || (r.type === 'inversion' && !invById(r.inv))) return;
     for (let k = 0; r.next <= t && k < 60; k++) {
+      const dbt = r.debt && debtById(r.debt); if (dbt && debtBal(dbt) <= 0) { r.off = true; n = n || -1; break; }
       const id = 'x' + r.id + r.next.replace(/-/g, '');
-      if (!S.movements.some(m => m.id === id)) { const m = { id, date: r.next, type: r.type, amount: r.amount, note: r.note, acc: r.acc, cat: r.cat }; if (r.group) m.group = r.group; if (r.inv) m.inv = r.inv; if (r.nc) m.nc = true; S.movements.push(m); n++; }
+      if (!S.movements.some(m => m.id === id)) { const m = { id, date: r.next, type: r.type, amount: r.amount, note: r.note, acc: r.acc, cat: r.cat }; if (r.group) m.group = r.group; if (r.inv) m.inv = r.inv; if (r.nc) m.nc = true; if (r.tags) m.tags = r.tags; if (dbt) debtSplit(m, dbt); S.movements.push(m); n = Math.max(0, n) + 1; }
       r.next = recNext(r.next, r.every, r.day);
     }
   });
+  if (n < 0) return save();
   if (n) { save(); if (!$('#sheetwrap')) render(true); toast(n > 1 ? n + ' movimientos recurrentes añadidos' : 'Movimiento recurrente añadido'); }
 }
 /* próximos cobros y pagos entre hoy y una fecha (sin incluirla) */
@@ -111,7 +114,7 @@ function upcoming(to) {
   const out = []; S.recurring.forEach(r => { if (r.off || !accById(r.acc)) return; let d = r.next; for (let k = 0; d < to && k < 24; k++) { out.push({ r, date: d }); d = recNext(d, r.every, r.day); } });
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
-const recLine = (r, sub) => { const inn = r.type === 'ingreso'; return `<button class="item" data-act="recEdit" data-id="${r.id}" ${r.off ? 'style="opacity:.55"' : ''}>${icon(movTitle(r))}<span class="grow"><div class="t">${esc(movTitle(r))}</div><div class="s">${esc(sub)}</div></span><span class="a num ${inn ? 'pos' : r.type === 'gasto' ? 'neg' : ''}">${inn ? '+' : '−'}${eur(r.amount)}</span></button>`; };
+const recLine = (r, sub) => { const inn = r.type === 'ingreso'; return `<button class="item" data-act="recEdit" data-id="${r.id}" ${r.off ? 'style="opacity:.55"' : ''}>${movIcon(r)}<span class="grow"><div class="t">${esc(movTitle(r))}</div><div class="s">${esc(sub)}</div></span><span class="a num ${inn ? 'pos' : r.type === 'gasto' ? 'neg' : ''}">${inn ? '+' : '−'}${eur(r.amount)}</span></button>`; };
 const shortDate = d => Number(d.slice(8)) + ' ' + MS[Number(d.slice(5, 7)) - 1];
 function upcomingCard() {
   const n = new Date(); n.setDate(n.getDate() + 31); const up = upcoming(ymd(n.getFullYear(), n.getMonth(), n.getDate()));
@@ -121,7 +124,7 @@ function upcomingCard() {
 function recsForm() {
   const act = S.recurring.filter(r => !r.off && r.type === 'gasto'), mes = sum(act, r => r.amount / r.every);
   return head('Recurrentes') + `<div class="hint">Se apuntan solos en su fecha, al abrir la app. Para crear uno, añade un movimiento y elige cada cuánto se repite.</div>${act.length ? `<div class="grid2"><div class="kpi"><div class="l">Pagos fijos al mes</div><div class="v num">${eur(mes)}</div></div><div class="kpi"><div class="l">Al año</div><div class="v num">${eur(mes * 12)}</div></div></div>` : ''}
-  ${S.recurring.length ? `<div class="card" style="padding:4px 14px"><div class="list">${S.recurring.slice().sort((a, b) => a.next.localeCompare(b.next)).map(r => recLine(r, EVERY[r.every] + ' · ' + (r.off ? 'en pausa' : 'próximo ' + shortDate(r.next)) + (r.note ? ' · ' + r.note : ''))).join('')}</div></div>` : '<div class="card empty">Aún no tienes ninguno.</div>'}<button class="btn block" data-act="recNew">Añadir movimiento recurrente</button>`;
+  ${S.recurring.length ? `<div class="card" style="padding:4px 14px"><div class="list">${S.recurring.slice().sort((a, b) => a.next.localeCompare(b.next)).map(r => recLine(r, EVERY[r.every] + ' · ' + (r.off ? 'en pausa' : 'próximo ' + shortDate(r.next)) + (r.note ? ' · ' + r.note : ''))).join('')}</div></div>` : `<div class="card">${emptyBox('repeat', 'Aún no tienes ninguno', 'Nómina, alquiler, suscripciones…')}</div>`}<button class="btn block" data-act="recNew">Añadir movimiento recurrente</button>`;
 }
 function recForm() {
   const r = S.recurring.find(x => x.id === FORM.id); if (!r) return recsForm();
@@ -147,9 +150,9 @@ function goalInfo(g) {
   const n = new Date(), months = (Number(g.date.slice(0, 4)) - n.getFullYear()) * 12 + Number(g.date.slice(5, 7)) - 1 - n.getMonth();
   return g.date < todayStr() ? 'Fecha pasada · faltan ' + eur(left) : 'Ahorra ' + eur(left / Math.max(1, months)) + ' al mes hasta ' + MS[Number(g.date.slice(5, 7)) - 1] + ' ' + g.date.slice(0, 4);
 }
-const goalLine = g => { const p = g.target > 0 ? Math.min(1, g.saved / g.target) : 0; return `<button class="goal" data-act="goalEdit" data-id="${g.id}"><span class="row between sm"><b>${esc(g.name)}</b><span class="num"><b>${eur(g.saved)}</b> <span class="muted">de ${eur(g.target)}</span></span></span><span class="bar" style="display:block;margin:6px 0 4px"><i style="width:${p * 100}%"></i></span><span class="xs muted">${Math.floor(p * 100)} % · ${goalInfo(g)}</span></button>`; };
+const goalLine = g => { const p = g.target > 0 ? Math.min(1, g.saved / g.target) : 0; return `<button class="goal row" data-act="goalEdit" data-id="${g.id}">${p >= 1 ? '<span class="ic okk">✓</span>' : icKey(iconKey(g.name) || 'flag')}<span class="grow"><span class="row between sm"><b>${esc(g.name)}</b><span class="num"><b>${eur(g.saved)}</b> <span class="muted">de ${eur(g.target)}</span></span></span><span class="bar" style="display:block;margin:6px 0 4px"><i style="width:${p * 100}%"></i></span><span class="xs muted">${Math.floor(p * 100)} % · ${goalInfo(g)}</span></span></button>`; };
 function goalsCard() { return S.goals.length ? `<div class="card s6"><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Metas de ahorro</h2><button class="btn ghost sm" data-act="goalNew">Añadir</button></div><div class="list" style="gap:14px">${S.goals.map(goalLine).join('')}</div></div>` : ''; }
-function goalsForm() { return head('Metas de ahorro') + '<div class="hint">Apunta cuánto llevas ahorrado para cada objetivo. No mueve dinero de tus cuentas.</div>' + (S.goals.length ? `<div class="card"><div class="list" style="gap:14px">${S.goals.map(goalLine).join('')}</div></div>` : '<div class="card empty">Por ejemplo: vacaciones, coche o fondo de emergencia.</div>') + '<button class="btn block" data-act="goalNew">Nueva meta</button>'; }
+function goalsForm() { return head('Metas de ahorro') + '<div class="hint">Apunta cuánto llevas ahorrado para cada objetivo. No mueve dinero de tus cuentas.</div>' + (S.goals.length ? `<div class="card"><div class="list" style="gap:14px">${S.goals.map(goalLine).join('')}</div></div>` : `<div class="card">${emptyBox('flag', 'Ponte una meta', 'Vacaciones, coche o un fondo de emergencia.')}</div>`) + '<button class="btn block" data-act="goalNew">Nueva meta</button>'; }
 function goalForm() {
   return head(FORM.id ? 'Editar meta' : 'Nueva meta') + field('gl1', 'Nombre', FORM.name, { f: 'name', ph: 'Ej. Vacaciones' }) + `<div class="grid2">${field('gl2', 'Objetivo (€)', FORM.target, { f: 'target', mode: 'decimal' })}${field('gl3', 'Ya ahorrado (€)', FORM.saved, { f: 'saved', mode: 'decimal' })}</div>` + field('gl4', 'Fecha límite (opcional)', FORM.date, { f: 'date', type: 'date' }) + (FORM.id ? field('gl5', 'Añadir ahora (€)', FORM.add, { f: 'add', mode: 'decimal', ph: 'Usa − para restar' }) : '') +
     '<button class="btn block" data-act="goalSave">Guardar</button>' + (FORM.id ? `<button class="btn danger block" data-act="goalDel">${FORM.del ? 'Confirmar borrado' : 'Eliminar meta'}</button>` : '');
@@ -243,7 +246,7 @@ const ACT_EXTRA = {
   recDel: () => { if (!FORM.del) { FORM.del = true; return reopen(recForm); } S.recurring = S.recurring.filter(x => x.id !== FORM.id); save(); reopen(recsForm, true); },
   goals: () => reopen(goalsForm, true), goalNew: () => { FORM = { name: '', target: '', saved: '', date: '' }; reopen(goalForm); },
   goalEdit: d => { const g = S.goals.find(x => x.id === d.id); FORM = { id: g.id, name: g.name, target: fmtIn(g.target), saved: fmtIn(g.saved), date: g.date || '', add: '' }; reopen(goalForm); },
-  goalSave: () => { const name = FORM.name.trim(), t = numES(FORM.target), s = (numES(FORM.saved) || 0) + (numES(FORM.add || '') || 0); if (!name) return toast('Pon un nombre'); if (!(t > 0)) return toast('Escribe el objetivo'); const o = { id: FORM.id || uid('g'), name, target: cents(t), saved: Math.max(0, cents(s)), date: FORM.date || '' }, i = S.goals.findIndex(g => g.id === o.id); if (i >= 0) S.goals[i] = o; else S.goals.push(o); save(); closeSheet(); toast('Guardado'); },
+  goalSave: () => { const name = FORM.name.trim(), t = numES(FORM.target), s = (numES(FORM.saved) || 0) + (numES(FORM.add || '') || 0); if (!name) return toast('Pon un nombre'); if (!(t > 0)) return toast('Escribe el objetivo'); const o = { id: FORM.id || uid('g'), name, target: cents(t), saved: Math.max(0, cents(s)), date: FORM.date || '' }, i = S.goals.findIndex(g => g.id === o.id), won = o.saved >= o.target && !(i >= 0 && S.goals[i].saved >= S.goals[i].target); if (i >= 0) S.goals[i] = o; else S.goals.push(o); save(); closeSheet(); toast(won ? '¡Meta conseguida!' : 'Guardado'); if (won) party(); },
   goalDel: () => { if (!FORM.del) { FORM.del = true; return reopen(goalForm); } S.goals = S.goals.filter(g => g.id !== FORM.id); save(); closeSheet(); toast('Meta eliminada'); },
   imp: () => { if (!S.accounts.length) return toast('Añade primero un banco'); IMP = { acc: S.accounts[0].id }; reopen(impForm, true); },
   impAcc: d => { IMP.acc = d.v; reopen(impForm, true); }, impKeep: d => { IMP.keep = !!d.v; reopen(impForm, true); }, impSave: () => impSave()

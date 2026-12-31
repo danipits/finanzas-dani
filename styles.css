@@ -51,6 +51,7 @@ main{padding:4px 16px 16px;display:flex;flex-direction:column;gap:14px}
 .hero .sub{font-size:13px;color:var(--hero-mut)}
 .hero .pill{display:inline-flex;gap:4px;align-items:center;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.14);background:color-mix(in srgb,var(--hero-fg) 14%,transparent);color:var(--hero-fg)}
 .hero .split{display:flex;gap:18px;margin-top:12px;flex-wrap:wrap}
+.hero .split.two{display:grid;grid-template-columns:max-content max-content;gap:12px 32px}
 .hero .split b{display:block;font-size:15px;font-weight:700}
 .hero .split span{font-size:11.5px;color:var(--hero-mut)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
@@ -172,6 +173,39 @@ table.t tr[data-act]:active{background:var(--surface2)}
 .imp{flex-wrap:wrap}.imp input{width:20px;height:20px;flex:none;accent-color:var(--brand)}
 .imp .impc{order:9;flex:1 0 100%;padding:8px 10px;font-size:13px}
 
+/* Iconos, perfil, deudas, avisos y pantallas vacías */
+.ic.mini{width:24px;height:24px}
+.ic.bk{border-radius:12px;overflow:hidden;letter-spacing:-.03em}
+.ic.bk img,.av img{width:100%;height:100%;object-fit:cover;display:block}
+.ic.okk{background:color-mix(in srgb,var(--pos) 18%,transparent);color:var(--pos)}
+.av{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:17px}
+.av.big{width:112px;height:112px;font-size:44px}
+.nav .nav-user{display:none}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.filebtn{position:relative;overflow:hidden;cursor:pointer}.filebtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+.filebtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.bell{position:relative}.bell i{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--neg);color:#fff;font:800 11px/18px var(--font);text-align:center}
+:root[data-theme="dark"] .bell i{color:#000}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bell i{color:#000}}
+.goal.row{display:flex}
+.icpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.icpick button{display:grid;place-items:center;padding:5px;border-radius:14px;border:2px solid transparent}.icpick button.on{border-color:var(--accent)}
+.emptybox{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 12px}
+.eb{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap}.toast.undo button{font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:4px}
+.plink{align-self:center;font-size:12.5px;font-weight:600;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:4px}
+.au .plink{color:var(--hero-mut)}
+.item .s svg{vertical-align:-2px}
+#pic{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.88);display:grid;place-items:center;padding:16px}
+#pic img{max-width:100%;max-height:90vh;border-radius:12px}#pic .iconbtn{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px}
+.party{position:fixed;inset:0;z-index:95;pointer-events:none;overflow:hidden}.party i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall 2s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.5}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes grow{from{width:0}}
+.enter main>*{animation:rise .35s ease-out backwards}
+.enter main>:nth-child(2){animation-delay:.04s}.enter main>:nth-child(3){animation-delay:.08s}.enter main>:nth-child(n+4){animation-delay:.12s}
+.enter .bar i{animation:grow .7s ease-out .15s backwards}
+@media (prefers-reduced-motion:reduce){.enter main>*,.enter .bar i{animation:none}}
+
 /* Ordenador y tableta horizontal */
 @media (min-width:1000px){
   #app{max-width:none;margin:0 0 0 232px;padding-bottom:32px}
@@ -198,6 +232,7 @@ table.t tr[data-act]:active{background:var(--surface2)}
   .nav::before{content:"Finanzas";font-size:22px;font-weight:800;letter-spacing:-.02em;padding:0 12px 18px}
   .nav button{flex-direction:row;gap:12px;padding:12px;border-radius:12px;font-size:14.5px}
   .nav button.on{background:var(--accent-soft)}
+  .nav .nav-user{display:flex;margin:auto 0 58px;padding:8px 10px;color:var(--fg);min-width:0}
   .fab{left:14px;right:auto;bottom:24px;width:204px;height:50px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;box-shadow:none}
   .fab::after{content:"Añadir"}
   .sheet,.sheet.full{top:50%;bottom:auto;transform:translate(-50%,-50%);max-width:600px;max-height:90vh;border-radius:22px;padding:22px}

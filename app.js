@@ -154,12 +154,13 @@ function movSub(m) {
   if (m.type === 'inversion') return m.cat + ' · ' + (a ? a.name : '?');
   return (m.note ? m.note + ' · ' : '') + (a ? a.name : 'Sin cuenta');
 }
+const tagTxt = m => m.tags && m.tags.length ? ' · ' + m.tags.map(t => '#' + t).join(' ') : '';
 
 /* ---- colores de gráficos ---- */
 function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 const palette = () => [1, 2, 3, 4, 5, 6, 7, 8].map(i => css('--c' + i));
 function colorFor(name) { let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return 'var(--c' + (h % 8 + 1) + ')'; }
-function icon(name, big) { const c = colorFor(name); return `<span class="ic" style="background:color-mix(in srgb,${c} 18%,transparent);color:${c}">${esc(name.trim().charAt(0).toUpperCase())}</span>`; }
+function icon(name, big) { const k = iconKey(name); if (k) return icKey(k); const c = colorFor(name); return `<span class="ic" style="background:color-mix(in srgb,${c} 18%,transparent);color:${c}">${esc(name.trim().charAt(0).toUpperCase())}</span>`; }
 
 /* ---- gráficos SVG interactivos ---- */
 function niceScale(min, max, n = 4) {
@@ -306,12 +307,13 @@ function installHint() {
   const txt = inApp ? 'Abre este enlace en Safari o Chrome para poder instalar la app.' : ios ? 'Instálala: pulsa Compartir y luego "Añadir a pantalla de inicio".' : (window.__installEvt ? 'Instala la app en tu móvil para abrirla como cualquier otra.' : 'Instálala desde el menú del navegador: "Instalar app" o "Añadir a pantalla de inicio".');
   return `<div class="card row between" style="gap:10px"><div class="grow"><b>Usa Finanzas como una app</b><div class="hint">${txt}</div></div>${window.__installEvt ? '<button class="btn sm" data-act="installApp">Instalar</button>' : ''}<button class="iconbtn" style="flex:none;width:32px;height:32px" data-act="hideHint" aria-label="Cerrar aviso">${I.x}</button></div>`;
 }
-function topbar(title, sub, extra = '') { return `<div class="top"><div><small>${esc(sub || '')}</small><h1>${esc(title)}</h1></div><div class="row" style="gap:8px">${extra}</div></div>`; }
+function topbar(title, sub, extra = '', lead = '') { return `<div class="top"><div class="row" style="gap:11px">${lead}<div class="grow"><small>${esc(sub || '')}</small><h1>${esc(title)}</h1></div></div><div class="row" style="gap:8px">${extra}</div></div>`; }
 
 /* ---------- INICIO ---------- */
 function viewHome() {
+  if (!S.movements.length) return homeEmpty();
   const P = UI.home, R = periodRange(P), T = totals(R);
-  const liq = liquid(), bi = bienes(), tot = liq + bi;
+  const cmpH = compareCard(P), liq = liquid(), bi = bienes(), deu = deudas(), tot = liq + bi - deu;
   const prevEnd = monthStart(...refMonth()); const prevLiq = liquid(prevEnd), d = liq - prevLiq;
   const cash = sum(S.accounts, a => accBal(a)), invs = sum(S.investments, i => invValue(i));
   const meses = monthsBetween(firstMonth(), refMonth()).slice(-12);
@@ -326,16 +328,16 @@ function viewHome() {
     barChart($('#ch-ig'), { labels: meses.map(([y, m]) => MS[m]), series: [{ name: 'Ingresos', color: css('--c2'), vals: meses.map(([y, m]) => totals(periodRange({ mode: 'M', y, m })).ing) }, { name: 'Gastos', color: css('--c5'), vals: meses.map(([y, m]) => totals(periodRange({ mode: 'M', y, m })).gas) }], h: 190 });
     donut($('#ch-cat'), groupBy(movsIn(R, m => m.type === 'gasto'), m => m.cat), { center: 'Gastos' });
   });
-  return topbar(S.settings.name ? 'Hola, ' + S.settings.name : 'Hola', 'Tu resumen', `<button class="iconbtn" data-act="hide" aria-label="Ocultar importes">${S.settings.hide ? I.eyeoff : I.eye}</button>`) + `<main>
+  return topbar(S.settings.name ? 'Hola, ' + S.settings.name : 'Hola', 'Tu resumen', `${bellBtn()}<button class="iconbtn" data-act="hide" aria-label="Ocultar importes">${S.settings.hide ? I.eyeoff : I.eye}</button>`, `<button data-act="profile" aria-label="Tu perfil">${avatar()}</button>`) + `<main>
   <section class="hero split-hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(tot)}</div>
    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">${d >= 0 ? '▲' : '▼'} ${eur(d, { sign: 1 })} este mes</span><span class="sub">líquido ${eur(liq)}</span></div>
-   <div class="split"><div><b class="num">${eur(cash)}</b><span>En cuentas</span></div><div><b class="num">${eur(invs)}</b><span>Inversiones</span></div><div><b class="num">${eur(bi)}</b><span>Bienes</span></div></div>
+   <div class="split ${deu > 0 ? 'two' : ''}"><div><b class="num">${eur(cash)}</b><span>En cuentas</span></div><div><b class="num">${eur(invs)}</b><span>Inversiones</span></div><div><b class="num">${eur(bi)}</b><span>Bienes</span></div>${deu > 0 ? `<div><b class="num">−${eur(deu)}</b><span>Deudas</span></div>` : ''}</div>
    <div id="ch-nw" class="chart" style="margin-top:6px;--c:#fff"></div></section>
   ${pnav(P, 'home')}
   <div class="kpis s8"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing)}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas)}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv)}</div></div></div>
   <div class="card row between s4"><div><div class="muted sm">Balance del periodo</div><div style="font-size:22px;font-weight:800" class="num ${T.bal >= 0 ? 'pos' : 'neg'}">${eur(T.bal, { sign: 1 })}</div></div><div class="sm muted" style="text-align:right">Ingresos − gastos<br>− inversión</div></div>
-  ${budgetCard(R)}
-  <div class="card"><h2>Regla 50 / 30 / 20</h2><div class="list" style="gap:14px">${rule.map(([n, v, t, c]) => { const real = base > 0 ? v / base : 0; return `<div><div class="row between sm"><b>${n}</b><span class="num"><b>${pct(real)}</b> <span class="muted">de ${Math.round(t * 100)} % · ${eur(v)}</span></span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, real * 100)}%;background:${c}"></i><u style="left:${t * 100}%"></u></div></div>`; }).join('')}</div><div class="hint" style="margin-top:10px">La marca vertical es el objetivo teórico sobre tus ingresos del periodo.</div></div>
+  ${budgetCard(R)}${cmpH}
+  <div class="card ${cmpH ? 's12' : ''}"><h2>Regla 50 / 30 / 20</h2><div class="list" style="gap:14px">${rule.map(([n, v, t, c]) => { const real = base > 0 ? v / base : 0; return `<div><div class="row between sm"><b>${n}</b><span class="num"><b>${pct(real)}</b> <span class="muted">de ${Math.round(t * 100)} % · ${eur(v)}</span></span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, real * 100)}%;background:${c}"></i><u style="left:${t * 100}%"></u></div></div>`; }).join('')}</div><div class="hint" style="margin-top:10px">La marca vertical es el objetivo teórico sobre tus ingresos del periodo.</div></div>
   <div class="card s7"><h2>Ingresos y gastos por mes</h2><div id="ch-ig" class="chart"></div></div>
   <div class="card s5"><h2>Gastos por categoría · ${esc(R.label)}</h2><div id="ch-cat" class="chart"></div></div>
   ${upcomingCard()}${goalsCard()}${forecastCard(P)}
@@ -349,7 +351,7 @@ function viewMov() {
   let ms = movsIn(R, null, true);
   const tp = P.type; if (tp !== 'todo') ms = ms.filter(m => m.type === tp);
   const q = P.q.trim().toLowerCase();
-  if (q) ms = ms.filter(m => (movTitle(m) + ' ' + movSub(m) + ' ' + m.note).toLowerCase().includes(q));
+  if (q) ms = ms.filter(m => (movTitle(m) + ' ' + movSub(m) + ' ' + m.note + tagTxt(m)).toLowerCase().includes(q));
   const cms = ms.filter(m => !m.nc);
   const tot = sum(cms, m => m.type === 'inversion' ? netContrib(m) : (m.type === 'traspaso' ? 0 : m.amount));
   const color = { gasto: 'var(--neg)', ingreso: 'var(--pos)', inversion: 'var(--fg)', todo: 'var(--fg)' }[tp];
@@ -362,13 +364,13 @@ function viewMov() {
   });
   const dayHtml = Object.keys(groups).map(d => `<div class="day">${esc(dayLabel(d))}</div><div class="card" style="padding:4px 14px"><div class="list">${groups[d].map(m => {
     const out = m.type === 'gasto' || (m.type === 'inversion' && m.cat !== 'Reembolso'); const cl = m.type === 'ingreso' || (m.type === 'inversion' && m.cat === 'Reembolso') ? 'pos' : m.type === 'gasto' ? 'neg' : '';
-    return `<button class="item" data-act="editMov" data-id="${m.id}" ${m.nc ? 'style="opacity:.55"' : ''}>${icon(m.type === 'inversion' ? movTitle(m) : m.cat)}<span class="grow"><div class="t">${esc(movTitle(m))}</div><div class="s">${esc(movSub(m))}${m.nc ? ' · <b>No computable</b>' : ''}</div></span><span class="a num ${cl}">${m.type === 'traspaso' ? '' : out ? '−' : '+'}${eur(m.amount)}</span></button>`; }).join('')}</div></div>`).join('');
+    return `<button class="item" data-act="editMov" data-id="${m.id}" ${m.nc ? 'style="opacity:.55"' : ''}>${movIcon(m)}<span class="grow"><div class="t">${esc(movTitle(m))}</div><div class="s">${m.att ? svgI('camera', 13) + ' ' : ''}${esc(movSub(m) + tagTxt(m))}${m.nc ? ' · <b>No computable</b>' : ''}</div></span><span class="a num ${cl}">${m.type === 'traspaso' ? '' : out ? '−' : '+'}${eur(m.amount)}</span></button>`; }).join('')}</div></div>`).join('');
   return topbar('Movimientos', 'Gastos, ingresos e inversión') + `<main>${pnav(P, 'mov')}
   <div class="seg">${[['gasto', 'Gastos'], ['ingreso', 'Ingresos'], ['inversion', 'Inversión'], ['todo', 'Todo']].map(([k, l]) => `<button class="${tp === k ? 'on' : ''}" data-act="movType" data-v="${k}">${l}</button>`).join('')}</div>
   ${tp === 'todo' ? (() => { const T = totals(R); return `<div class="kpis"><div class="kpi"><div class="l">Ingresos</div><div class="v num pos">${eur(T.ing)}</div></div><div class="kpi"><div class="l">Gastos</div><div class="v num neg">${eur(T.gas)}</div></div><div class="kpi"><div class="l">Invertido</div><div class="v num">${eur(T.inv)}</div></div></div>`; })() :
       `<div class="card"><div class="muted sm">Total ${{ gasto: 'gastado', ingreso: 'ingresado', inversion: 'invertido' }[tp]}</div><div style="font-size:30px;font-weight:800;color:${color}" class="num">${sgn}${eur(tot)}</div>${R.months > 1 ? '<div id="mv-bar" class="chart" style="margin-top:8px"></div>' : ''}<div id="mv-don" class="chart" style="margin-top:12px"></div></div>`}
-  <div class="mv-list"><input class="inp" id="q" type="search" placeholder="Buscar movimiento, nota o cuenta" value="${esc(P.q)}" data-in="movq" aria-label="Buscar">
-  ${dayHtml || '<div class="card empty">No hay movimientos en este periodo.<br>Pulsa + para añadir el primero.</div>'}</div></main>`;
+  <div class="mv-list"><input class="inp" id="q" type="search" placeholder="Buscar movimiento, nota o cuenta" value="${esc(P.q)}" data-in="movq" aria-label="Buscar">${tagBar(P.q)}
+  ${dayHtml || `<div class="card">${q ? emptyBox('tag', 'Sin resultados', 'Prueba con otra palabra u otro periodo.') : emptyBox('cart', 'Nada en este periodo', 'Apunta un movimiento o importa los de tu banco.', 'newMov', 'Añadir movimiento')}</div>`}</div></main>`;
 }
 
 /* ---------- INVERSIONES ---------- */
@@ -395,9 +397,9 @@ function viewInv() {
   <div class="card row between"><div><b>Valores de ${MONTHS[rm]}</b><div class="hint">${pend ? 'Faltan ' + pend + ' por actualizar' : 'Todos al día'}</div></div><button class="btn sm" data-act="monthVals">Actualizar valores</button></div>
   <div class="chips">${Object.entries(RANGES).map(([kk, [l]]) => `<button class="chip ${k === kk ? 'on' : ''}" data-act="invRange" data-v="${kk}">${l}</button>`).join('')}</div>
   <div class="card s12"><h2>Valor frente a aportado</h2><div id="ch-inv" class="chart"></div></div>
-  ${S.investments.length ? '' : '<div class="card empty">Aún no tienes inversiones.<br>Pulsa + arriba para añadir la primera.</div>'}
+  ${S.investments.length ? '' : `<div class="card s12">${emptyBox('chart', 'Aún no tienes inversiones', 'Añade fondos, acciones o tu plan de pensiones y sigue cuánto ganas.', 'newInv', 'Añadir inversión')}</div>`}
   ${plats.map(pl => { const rs = rows.filter(r => r.inv.platform === pl); const pv = sum(rs, r => r.v), pi = sum(rs, r => r.inv$);
-    return `<div class="card"><div class="row between" style="margin-bottom:4px"><div><b>${esc(pl)}</b><div class="xs muted">${rs.length} producto${rs.length > 1 ? 's' : ''}</div></div><div style="text-align:right"><b class="num">${eur(pv)}</b><div>${gainBadge(pv - pi, pi)}</div></div></div><div class="list">${rs.map(r => `<button class="item" data-act="invDetail" data-id="${r.inv.id}">${icon(r.inv.name)}<span class="grow"><div class="t">${esc(r.inv.name)}</div><div class="s">${esc(r.inv.kind)} · ${RANGES[k][0]}: <span class="${r.g.gain >= 0 ? 'pos' : 'neg'}">${eur(r.g.gain, { sign: 1 })}</span></div></span>${spark(r.inv)}<span class="a"><div class="num">${eur(r.v)}</div>${gainBadge(r.tg, r.inv$)}</span></button>`).join('')}</div></div>`; }).join('')}
+    return `<div class="card"><div class="row between" style="margin-bottom:4px"><div><b>${esc(pl)}</b><div class="xs muted">${rs.length} producto${rs.length > 1 ? 's' : ''}</div></div><div style="text-align:right"><b class="num">${eur(pv)}</b><div>${gainBadge(pv - pi, pi)}</div></div></div><div class="list">${rs.map(r => `<button class="item" data-act="invDetail" data-id="${r.inv.id}">${invIcon(r.inv)}<span class="grow"><div class="t">${esc(r.inv.name)}</div><div class="s">${esc(r.inv.kind)} · ${RANGES[k][0]}: <span class="${r.g.gain >= 0 ? 'pos' : 'neg'}">${eur(r.g.gain, { sign: 1 })}</span></div></span>${spark(r.inv)}<span class="a"><div class="num">${eur(r.v)}</div>${gainBadge(r.tg, r.inv$)}</span></button>`).join('')}</div></div>`; }).join('')}
   </main>`;
 }
 
@@ -423,9 +425,9 @@ function buildReport(R) {
     rows = mlist().map(mkey).map(o => { const t = totals(o.r); return [o.label, t.ing, t.gas, t.inv, t.bal]; });
     chart = { labels: rows.map(r => r[0]), series: [['Ingresos', 1, '--c2'], ['Gastos', 2, '--c5'], ['Inversión', 3, '--c4']].map(([n, i, c]) => ({ name: n, color: css(c), vals: rows.map(r => r[i]) })) };
   } else if (rk === 'patrimonio') {
-    head = ['Mes', 'Cuentas', 'Inversiones', 'Bienes', 'Total'];
-    rows = mlist().map(mkey).map(o => { const e = o.r.to; const c = sum(S.accounts, a => accBal(a, e)), i = sum(S.investments, x => invValue(x, e)), b = bienes(); return [o.label, c, i, b, c + i + b]; });
-    chart = { labels: rows.map(r => r[0]), series: [['Total', 4, '--c1'], ['Cuentas', 1, '--c2'], ['Inversiones', 2, '--c4']].map(([n, i, c]) => ({ name: n, color: css(c), vals: rows.map(r => r[i]), area: i === 4 })) };
+    const hd = S.debts.length ? 1 : 0; head = ['Mes', 'Cuentas', 'Inversiones', 'Bienes', ...(hd ? ['Deudas'] : []), 'Total'];
+    rows = mlist().map(mkey).map(o => { const e = o.r.to; const c = sum(S.accounts, a => accBal(a, e)), i = sum(S.investments, x => invValue(x, e)), b = bienes(); const de = deudas(e); return hd ? [o.label, c, i, b, -de, c + i + b - de] : [o.label, c, i, b, c + i + b]; });
+    chart = { labels: rows.map(r => r[0]), series: [['Total', 4 + hd, '--c1'], ['Cuentas', 1, '--c2'], ['Inversiones', 2, '--c4']].map(([n, i, c]) => ({ name: n, color: css(c), vals: rows.map(r => r[i]), area: i === 4 + hd })) };
   } else if (rk === 'rentabilidad') {
     head = ['Inversión', 'Valor inicial', 'Aportado', 'Valor final', 'Ganancia', '%'];
     const to = rg.to > '9990' ? refEnd() : rg.to;
@@ -459,7 +461,7 @@ function viewRep() {
   const chartType = R.chart === 'donut' && !canDonut ? 'bar' : (R.chart === 'line' && !(R.kind === 'patrimonio' || R.kind === 'resumen' || (ownBy && R.by === 'month')) ? 'bar' : R.chart);
   mount(() => {
     const h = $('#rp-ch'); if (!h) return;
-    if (!rep.rows.length) { h.innerHTML = '<div class="empty">No hay datos para esos filtros.</div>'; return; }
+    if (!rep.rows.length) { h.innerHTML = emptyBox('chart', 'Sin datos', 'No hay nada para esos filtros. Prueba con otro periodo.'); return; }
     if (chartType === 'donut') donut(h, rep.chart.donut.map(x => ({ label: x.label, value: x.value, count: x.count })), { center: KINDS[R.kind] });
     else if (chartType === 'line') lineChart(h, { ...rep.chart, h: 200 });
     else barChart(h, { ...rep.chart, h: 210 });
@@ -486,16 +488,17 @@ function reportCSV() {
 function viewCuentas() {
   const cash = sum(S.accounts, a => accBal(a)), invs = sum(S.investments, i => invValue(i)), bi = bienes();
   return topbar('Mi dinero', 'Bancos, fondos y ajustes') + `<main>
-  <section class="hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(cash + invs + bi)}</div><div class="sub">Cuentas + inversiones + bienes</div><div style="height:6px"></div></section>
-  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bancos y cuentas</h2><button class="btn sm" data-act="newAcc">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.accounts.map(a => `<button class="item" data-act="editAcc" data-id="${a.id}">${icon(a.name)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind || 'Cuenta')}</div></span><span class="a num ${accBal(a) < 0 ? 'neg' : ''}">${eur(accBal(a))}</span></button>`).join('') || '<div class="empty">Añade tu primer banco.</div>'}</div></div>
-  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Fondos e inversiones</h2><button class="btn sm" data-act="newInv">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.investments.map(i => `<button class="item" data-act="invDetail" data-id="${i.id}">${icon(i.name)}<span class="grow"><div class="t">${esc(i.name)}</div><div class="s">${esc(i.platform)}</div></span><span class="a num">${eur(invValue(i))}</span></button>`).join('')}</div></div>
-  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bienes</h2><button class="btn sm" data-act="newAsset">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.assets.map(a => `<button class="item" data-act="editAsset" data-id="${a.id}">${icon(a.name)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind)}</div></span><span class="a num">${eur(a.value)}</span></button>`).join('')}</div></div>
+  <section class="hero"><div class="lbl">Patrimonio total</div><div class="big num">${eur(cash + invs + bi - deudas())}</div><div class="sub">Cuentas + inversiones + bienes${S.debts.length ? ' − deudas' : ''}</div><div style="height:6px"></div></section>
+  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bancos y cuentas</h2><button class="btn sm" data-act="newAcc">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.accounts.map(a => `<button class="item" data-act="editAcc" data-id="${a.id}">${accIcon(a)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind || 'Cuenta')}</div></span><span class="a num ${accBal(a) < 0 ? 'neg' : ''}">${eur(accBal(a))}</span></button>`).join('') || emptyBox('bank', 'Añade tu primer banco', 'Con su saldo actual ya puedes empezar.')}</div></div>
+  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Fondos e inversiones</h2><button class="btn sm" data-act="newInv">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.investments.map(i => `<button class="item" data-act="invDetail" data-id="${i.id}">${invIcon(i)}<span class="grow"><div class="t">${esc(i.name)}</div><div class="s">${esc(i.platform)}</div></span><span class="a num">${eur(invValue(i))}</span></button>`).join('') || '<div class="hint">Fondos, acciones, planes de pensiones…</div>'}</div></div>
+  <div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">Bienes</h2><button class="btn sm" data-act="newAsset">${I.plus.replace('<svg', '<svg width="15" height="15"')} Añadir</button></div><div class="list">${S.assets.map(a => `<button class="item" data-act="editAsset" data-id="${a.id}">${assetIcon(a)}<span class="grow"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind)}</div></span><span class="a num">${eur(a.value)}</span></button>`).join('') || '<div class="hint">Casa, coche u otras cosas de valor.</div>'}</div></div>
+  ${debtsCard()}
   ${planCard()}
   <div class="card"><h2>Categorías</h2><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ghost sm" data-act="manageCats">Gestionar categorías</button></div></div>
   <div class="card" style="display:flex;flex-direction:column;gap:12px"><h2 style="margin:0">Ajustes</h2>
    <div><div class="sm muted" style="margin-bottom:6px">Apariencia</div><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, l]) => `<button class="${S.settings.theme === k ? 'on' : ''}" data-act="theme" data-v="${k}">${l}</button>`).join('')}</div></div>
    ${lookPicker()}
-   <div class="field"><label for="nm">Tu nombre</label><input class="inp" id="nm" data-in="name" value="${esc(S.settings.name)}"></div>
+   <button class="item" data-act="profile" style="padding:4px 0">${avatar()}<span class="grow"><div class="t">${esc(S.settings.name || 'Tu nombre')}</div><div class="s">Foto y nombre</div></span><span class="muted" style="width:18px">${I.right}</span></button>
    <div class="row between"><span>Ocultar importes</span><button class="chip ${S.settings.hide ? 'on' : ''}" data-act="hide">${S.settings.hide ? 'Activado' : 'Desactivado'}</button></div></div>
   <div class="card"><div class="row between"><div><b>Bloqueo de la app</b><div class="hint">Face ID o huella, con PIN de respaldo</div></div><button class="chip ${S.settings.lock ? 'on' : ''}" data-act="lockToggle">${S.settings.lock ? 'Activado' : 'Desactivado'}</button></div></div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px"><h2 style="margin:0">Copia de seguridad</h2><div class="hint">Tus datos se guardan en tu cuenta y se comparten entre tu móvil y tu ordenador. Exporta una copia de vez en cuando por si acaso.</div><div class="row between"><span class="sm muted">Estado</span><b class="sm" id="syncl">${syncLabel()}</b></div>
@@ -513,7 +516,7 @@ function render(keepScroll) {
   const pos = act && document.activeElement.selectionStart;
   document.body.dataset.tab = UI.tab;
   $('#view').innerHTML = t[3]();
-  $('#nav').innerHTML = TABS.map(([k, l, ic]) => `<button class="${k === UI.tab ? 'on' : ''}" data-act="tab" data-v="${k}" aria-label="${l}">${ic}${l}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, l, ic]) => `<button class="${k === UI.tab ? 'on' : ''}" data-act="tab" data-v="${k}" aria-label="${l}">${ic}${l}</button>`).join('') + `<button class="nav-user" data-act="profile" aria-label="Tu perfil">${avatar()}<span class="cut">${esc(S.settings.name || 'Tu perfil')}</span></button>`;
   mounts.forEach(f => f());
   if (keepScroll) window.scrollTo(0, y);
   if (act === 'q') { const e = $('#q'); if (e) { e.focus(); e.setSelectionRange(pos, pos); } }
@@ -701,7 +704,7 @@ let F = null;
 function openMov(id, pre) {
   if (!S.accounts.length) { UI.tab = 'wal'; render(); return toast('Añade primero un banco'); }
   const m = id && S.movements.find(x => x.id === id);
-  F = m ? { id: m.id, type: m.type, group: m.group || 'fijo', raw: fmtIn(m.amount), cat: m.cat, acc: m.acc, acc2: m.acc2 || '', inv: m.inv || '', date: m.date, note: m.note || '', nc: !!m.nc, del: false }
+  F = m ? { id: m.id, type: m.type, group: m.group || 'fijo', raw: fmtIn(m.amount), cat: m.cat, acc: m.acc, acc2: m.acc2 || '', inv: m.inv || '', date: m.date, note: m.note || '', nc: !!m.nc, del: false, sh: m.shares ? fmtSh(m.shares) : '', tags: (m.tags || []).join(', '), att: m.att || '', att0: m.att || '', debt: m.debt || '', int: m.debt ? cents(m.amount - (m.prin || 0)) : null }
     : { type: 'gasto', group: 'fijo', raw: '', cat: '', acc: (S.accounts[0] || {}).id || '', acc2: '', inv: '', date: todayStr(), note: '', nc: false, del: false, ...pre };
   reopen(addForm, true);
 }
@@ -716,7 +719,7 @@ function addForm() {
       (F.newCat ? `<div class="row" style="gap:8px"><input class="inp" id="ncat" placeholder="Nombre de la categoría" data-f="ncat"><button class="btn" data-act="addCat">Añadir</button></div>` : '') + chipsAcc('acc', t === 'gasto' ? 'Pagado desde' : 'Ingresado en');
   } else if (t === 'inversion') {
     mid = `<div class="seg"><button class="${F.cat !== 'Reembolso' ? 'on' : ''}" data-act="fset" data-k="cat" data-v="Aportación">Aportación</button><button class="${F.cat === 'Reembolso' ? 'on' : ''}" data-act="fset" data-k="cat" data-v="Reembolso">Reembolso</button></div>
-      <div class="cats">${S.investments.map(i => `<button class="cat ${F.inv === i.id ? 'on' : ''}" data-act="fset" data-k="inv" data-v="${i.id}">${icon(i.name)}<span>${esc(i.name)}</span></button>`).join('')}</div>` + `<div class="field"><label for="fsh">Acciones o participaciones ${F.cat === 'Reembolso' ? 'vendidas' : 'compradas'} (opcional)</label><input class="inp" id="fsh" inputmode="decimal" value="${esc(F.sh || '')}" data-f="sh"></div>` + chipsAcc('acc', F.cat === 'Reembolso' ? 'Ingresar en' : 'Pagado desde');
+      <div class="cats">${S.investments.map(i => `<button class="cat ${F.inv === i.id ? 'on' : ''}" data-act="fset" data-k="inv" data-v="${i.id}">${invIcon(i)}<span>${esc(i.name)}</span></button>`).join('')}</div>` + `<div class="field"><label for="fsh">Acciones o participaciones ${F.cat === 'Reembolso' ? 'vendidas' : 'compradas'} (opcional)</label><input class="inp" id="fsh" inputmode="decimal" value="${esc(F.sh || '')}" data-f="sh"></div>` + chipsAcc('acc', F.cat === 'Reembolso' ? 'Ingresar en' : 'Pagado desde');
   } else mid = chipsAcc('acc', 'Desde') + chipsAcc('acc2', 'Hacia');
   const key = k => `<button data-act="key" data-v="${k}" aria-label="${k === 'b' ? 'Borrar' : k}">${k === 'b' ? '⌫' : k}</button>`;
   return head(F.id ? 'Editar movimiento' : 'Nuevo movimiento', F.id ? `<button class="iconbtn" data-act="${F.del ? 'delMov' : 'askDel'}" aria-label="Eliminar" style="${F.del ? 'background:var(--neg);color:#fff' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>` : '') + (F.del ? '<div class="hint neg" style="text-align:center">Pulsa de nuevo la papelera para eliminar</div>' : '') +
@@ -724,6 +727,7 @@ function addForm() {
     <div class="amount num ${col}" aria-live="polite">${t === 'gasto' ? '−' : t === 'ingreso' ? '+' : ''}${esc(F.raw || '0')} €</div>
     <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'b'].map(key).join('')}</div>${mid}
     <div class="grid2"><div class="field"><label for="fd">Fecha</label><input class="inp" id="fd" type="date" value="${F.date}" data-f="date"></div><div class="field"><label for="fn">Nota</label><input class="inp" id="fn" value="${esc(F.note)}" data-f="note" placeholder="Opcional"></div></div>
+    ${F.debt && t === 'gasto' && debtById(F.debt) ? `<div class="hint">Cuota de <b>${esc(debtById(F.debt).name)}</b>: al guardar, baja lo que debes.</div>` : ''}${tagField()}${attField()}
     ${t === 'gasto' || t === 'ingreso' ? `<div class="row between card" style="padding:12px 14px"><div><b>No computable</b><div class="hint">Cuenta en el saldo, pero no en estadísticas ni informes</div></div><button class="chip ${F.nc ? 'on' : ''}" data-act="toggleNC" aria-pressed="${!!F.nc}">${F.nc ? 'Sí' : 'No'}</button></div>` : ''}
     ${!F.id && t !== 'traspaso' ? `<div><div class="sm muted" style="margin-bottom:6px;font-weight:700">Se repite</div><div class="chips">${[['', 'No'], ...Object.entries(EVERY)].map(([k, l]) => `<button class="chip ${(F.rep || '') === k ? 'on' : ''}" data-act="fset" data-k="rep" data-v="${k}">${l}</button>`).join('')}</div></div>` : ''}
     <button class="btn block" data-act="saveMov">Guardar</button>`;
@@ -738,7 +742,11 @@ function saveMov() {
   const m = { id: F.id || uid('m'), date: F.date || todayStr(), type: t, amount, note: F.note.trim(), acc: F.acc, cat: t === 'traspaso' ? 'Traspaso' : t === 'inversion' ? (F.cat === 'Reembolso' ? 'Reembolso' : 'Aportación') : F.cat };
   if (F.nc && (t === 'gasto' || t === 'ingreso')) m.nc = true;
   if (t === 'gasto') m.group = F.group; if (t === 'inversion') { m.inv = F.inv; if (numSh(F.sh) > 0) m.shares = numSh(F.sh); } if (t === 'traspaso') m.acc2 = F.acc2;
-  const i = S.movements.findIndex(x => x.id === m.id); if (i >= 0) S.movements[i] = m; else S.movements.push(m);
+  const tg = parseTags(F.tags); if (tg.length) m.tags = tg; if (F.att) m.att = F.att;
+  const i = S.movements.findIndex(x => x.id === m.id), dbt = t === 'gasto' && F.debt && debtById(F.debt); if (i >= 0) S.movements.splice(i, 1);
+  if (dbt) debtSplit(m, dbt, F.id ? F.int : null);
+  if (i >= 0) S.movements.splice(i, 0, m); else S.movements.push(m);
+  if (F.file) attUpload(m.id, F.file, F.att0); else if (F.att0 && !F.att) attRemove([F.att0]);
   if (!F.id && F.rep && t !== 'traspaso') S.recurring.push(recFromMov(m, F.rep));
   save(); jumpTo(m.date); UI.mov.type = t === 'traspaso' ? 'todo' : t; closeSheet(); toast('Guardado');
   if (t === 'inversion' && m.cat !== 'Reembolso') setTimeout(() => updValForm(m.inv, m.date, m.amount), 250);
@@ -747,12 +755,12 @@ function saveMov() {
 /* ---------- bancos ---------- */
 function openAcc(id) {
   const a = id && accById(id);
-  FORM = a ? { id, name: a.name, kind: a.kind || 'Cuenta', bal: fmtIn(accBal(a)), cur: accBal(a), del: false } : { name: '', kind: 'Cuenta', bal: '0', del: false };
+  FORM = a ? { id, name: a.name, kind: a.kind || 'Cuenta', bal: fmtIn(accBal(a)), cur: accBal(a), img: a.img || '', del: false } : { name: '', kind: 'Cuenta', bal: '0', img: '', del: false };
   reopen(accForm);
 }
 function accForm() {
   const n = FORM.id ? S.movements.filter(m => m.acc === FORM.id || m.acc2 === FORM.id).length : 0;
-  return head(FORM.id ? 'Editar banco' : 'Añadir banco') + field('an', 'Nombre', FORM.name, { f: 'name', ph: 'Ej. Santander' }) + field('ak', 'Tipo', FORM.kind, { f: 'kind', ph: 'Cuenta corriente, ahorro…' }) +
+  return head(FORM.id ? 'Editar banco' : 'Añadir banco') + `<div class="row" style="gap:10px"><span id="accic">${accIcon({ name: FORM.name.trim() || '·', img: FORM.img })}</span><label class="btn ghost sm filebtn">${FORM.img ? 'Cambiar imagen' : 'Poner una imagen'}<input type="file" id="acf" accept="image/*"></label>${FORM.img ? '<button class="btn ghost sm" data-act="accImgDel">Quitar</button>' : ''}</div>` + field('an', 'Nombre', FORM.name, { f: 'name', ph: 'Ej. Santander' }) + field('ak', 'Tipo', FORM.kind, { f: 'kind', ph: 'Cuenta corriente, ahorro…' }) +
     field('ab', FORM.id ? 'Saldo actual (€)' : 'Saldo actual (€)', FORM.bal, { f: 'bal', mode: 'decimal' }) + (FORM.id ? '<div class="hint">Si cambias el saldo, se crea un movimiento de ajuste con la diferencia.</div>' : '') +
     '<button class="btn block" data-act="saveAcc">Guardar</button>' +
     (FORM.id ? `<button class="btn danger block" data-act="delAcc">${FORM.del ? `Confirmar: borrar banco y sus ${n} movimientos` : 'Eliminar banco'}</button>` : '');
@@ -761,10 +769,10 @@ function saveAcc() {
   const name = FORM.name.trim(); if (!name) return toast('Pon un nombre');
   const bal = num2(FORM.bal);
   if (FORM.id) {
-    const a = accById(FORM.id); a.name = name; a.kind = FORM.kind.trim() || 'Cuenta';
+    const a = accById(FORM.id); a.name = name; a.kind = FORM.kind.trim() || 'Cuenta'; if (FORM.img) a.img = FORM.img; else delete a.img;
     const diff = Math.round((bal - accBal(a)) * 100) / 100;
     if (Math.abs(diff) >= 0.01) S.movements.push({ id: uid('m'), date: todayStr(), type: diff > 0 ? 'ingreso' : 'gasto', group: diff > 0 ? undefined : 'fijo', cat: 'Ajuste de saldo', note: 'Ajuste manual', amount: Math.abs(diff), acc: a.id });
-  } else S.accounts.push({ id: uid('a'), name, kind: FORM.kind.trim() || 'Cuenta', opening: bal });
+  } else S.accounts.push({ id: uid('a'), name, kind: FORM.kind.trim() || 'Cuenta', opening: bal, ...(FORM.img ? { img: FORM.img } : {}) });
   save(); closeSheet(); toast('Guardado');
 }
 
@@ -807,8 +815,8 @@ function assetForm() {
 /* ---------- categorías ---------- */
 function manageCats() {
   FORM = { nc: '', ng: 'fijo' };
-  const sec = (k, t) => `<div class="card"><h2>${t}</h2><div class="row" style="flex-wrap:wrap;gap:8px">${S.cats[k].map(c => `<span class="chip row" style="gap:6px">${esc(c)}<button data-act="rmCat" data-g="${k}" data-v="${esc(c)}" aria-label="Quitar ${esc(c)}" style="display:grid;color:var(--muted)">${I.x.replace('<svg', '<svg width="13" height="13"')}</button></span>`).join('')}</div><div class="row" style="gap:8px;margin-top:10px"><input class="inp" id="nc-${k}" placeholder="Nueva categoría" data-f="nc-${k}"><button class="btn sm" data-act="addCatG" data-g="${k}">Añadir</button></div></div>`;
-  reopen(() => head('Categorías') + '<div class="hint">Quitar una categoría no borra los movimientos que ya la usan.</div>' + sec('fijo', 'Gastos fijos') + sec('ocio', 'Gastos de ocio') + sec('ingreso', 'Ingresos'), true);
+  const sec = (k, t) => `<div class="card"><h2>${t}</h2><div class="row" style="flex-wrap:wrap;gap:8px">${S.cats[k].map(c => `<span class="chip row" style="gap:6px"><button class="row" style="gap:6px" data-act="catIcon" data-v="${esc(c)}" aria-label="Cambiar icono de ${esc(c)}">${miniIcon(c)}${esc(c)}</button><button data-act="rmCat" data-g="${k}" data-v="${esc(c)}" aria-label="Quitar ${esc(c)}" style="display:grid;color:var(--muted)">${I.x.replace('<svg', '<svg width="13" height="13"')}</button></span>`).join('')}</div><div class="row" style="gap:8px;margin-top:10px"><input class="inp" id="nc-${k}" placeholder="Nueva categoría" data-f="nc-${k}"><button class="btn sm" data-act="addCatG" data-g="${k}">Añadir</button></div></div>`;
+  reopen(() => head('Categorías') + '<div class="hint">Toca una categoría para cambiar su icono. Quitarla no borra los movimientos que ya la usan.</div>' + sec('fijo', 'Gastos fijos') + sec('ocio', 'Gastos de ocio') + sec('ingreso', 'Ingresos'), true);
 }
 
 /* ---------- copia de seguridad ---------- */
@@ -831,7 +839,7 @@ function applyImport(txt) {
 function setThemeAttr() { const t = S.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); }
 function applyTheme() { setThemeAttr(); applyLook(); document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = css('--bg'); }); }
 const ACT = {
-  tab: d => { UI.tab = d.v; window.scrollTo(0, 0); render(); },
+  tab: d => { UI.tab = d.v; window.scrollTo(0, 0); render(); enterFx(); },
   pshift: d => { shiftP(UI[d.w], Number(d.d)); render(true); },
   pmode: d => { UI[d.w].mode = d.v; render(true); },
   hide: () => { S.settings.hide = !S.settings.hide; save(); render(true); },
@@ -882,14 +890,14 @@ const ACT = {
   importData: () => importData(), doImport: () => applyImport(FORM.txt || '')
 };
 
-Object.assign(ACT, ACT_EXTRA);
+Object.assign(ACT, ACT_EXTRA, ACT_PLUS);
 function boot() {
-  bootExtras();
-  load(); applyTheme(); initUI(); render(); if (S.settings.lock) showLock();
+  bootExtras(); bootPlus();
+  load(); applyTheme(); initUI(); render(); enterFx(); if (S.settings.lock) showLock();
   document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const f = ACT[el.dataset.act]; if (f) f(el.dataset, el, e); });
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.dataset.f) { FORM[t.dataset.f] = t.value; if (F && ['date', 'note', 'ncat', 'sh'].includes(t.dataset.f)) F[t.dataset.f] = t.value; if (t.dataset.f === 'txt') FORM.txt = t.value; }
+    if (t.dataset.f) { FORM[t.dataset.f] = t.value; if (F && ['date', 'note', 'ncat', 'sh', 'tags'].includes(t.dataset.f)) F[t.dataset.f] = t.value; if (t.dataset.f === 'txt') FORM.txt = t.value; }
     const w = t.dataset.in; if (!w) return;
     if (w === 'movq') { UI.mov.q = t.value; render(true); }
     else if (w === 'name') { S.settings.name = t.value; save(); }
@@ -907,7 +915,7 @@ function boot() {
 }
 
 /* ===== Sincronización con la nube (Supabase): un documento por usuario, protegido por RLS ===== */
-const SKEYS = ['accounts', 'investments', 'snapshots', 'movements', 'assets', 'cats', 'look', 'budgets', 'recurring', 'goals'];
+const SKEYS = ['accounts', 'investments', 'snapshots', 'movements', 'assets', 'cats', 'look', 'budgets', 'recurring', 'goals', 'debts', 'icons', 'photo'];
 const SY = { state: 'local', sig: '', busy: false, dirty: false, timer: null, retry: null, ready: false, lastPull: 0 };
 const syncSig = () => { try { return JSON.stringify([SKEYS.map(k => S[k]), S.settings ? S.settings.name : '']); } catch (e) { return ''; } };
 function syncLabel() { return { local: 'Solo en este dispositivo', conectando: 'Sincronizando…', ok: 'Sincronizado', error: 'Sin conexión con la nube: trabajas en local y se reintentará' }[SY.state] || ''; }
@@ -1000,7 +1008,7 @@ function authHtml() {
   else body = `<div class="lk-s">Entra con tu cuenta</div>
     <form class="au-form" data-auth="login"><input class="inp" type="email" name="email" autocomplete="username" placeholder="Email" required value="${esc(A.email)}" aria-label="Email"><input class="inp" type="password" name="password" autocomplete="current-password" placeholder="Contraseña" required aria-label="Contraseña">${btn('Entrar')}</form>
     <button class="au-link" data-auth-go="forgot" type="button">¿Has olvidado la contraseña?</button>
-    <div class="au-note">El acceso es solo por invitación.</div>`;
+    <div class="au-note">El acceso es solo por invitación.</div>${privLink()}`;
   return `<div class="lk au"><div class="au-logo" aria-hidden="true">${I.inv}</div><div class="lk-t">Finanzas</div>${msg}${body}</div>`;
 }
 function showAuth(mode, msg, err) {
@@ -1063,7 +1071,7 @@ async function authStart() {
 function accountCard() {
   return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><h2 style="margin:0">Tu cuenta</h2><div class="row between"><span class="sm muted">Email</span><b class="sm" style="overflow:hidden;text-overflow:ellipsis">${esc(USER ? USER.email : '')}</b></div>
    <div class="row" style="gap:10px"><button class="btn ghost grow" data-act="changePw">Cambiar contraseña</button><button class="btn danger grow" data-act="logout">${FORM.lo ? 'Confirmar' : 'Cerrar sesión'}</button></div>
-   <div class="hint">Al cerrar sesión se borra la copia guardada en este dispositivo. Tus datos siguen en tu cuenta.</div></div>`;
+   <div class="hint">Al cerrar sesión se borra la copia guardada en este dispositivo. Tus datos siguen en tu cuenta.</div>${CFG.nube2 ? '<button class="plink" data-act="byeAsk">Eliminar mi cuenta y todos mis datos</button>' : ''}${privLink()}</div>`;
 }
 function pwForm() {
   return head('Cambiar contraseña') + '<div class="hint">Usa al menos 8 caracteres. Se cambiará en todos tus dispositivos.</div>' +
@@ -1085,7 +1093,7 @@ Object.assign(ACT, {
     if (!FORM.lo) { FORM.lo = 1; render(true); setTimeout(() => { if (FORM.lo) { FORM.lo = 0; render(true); } }, 4000); return; }
     clearTimeout(SY.timer); if (SY.ready && S.rev && S.rev !== S.base) { try { await syncPush(); } catch (e) { } }
     try { localStorage.removeItem(KEY); } catch (e) { }
-    await SB.auth.signOut(); location.reload();
+    await pushOff(); await SB.auth.signOut(); location.reload();
   }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCheck(); });
